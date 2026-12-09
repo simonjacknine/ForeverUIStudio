@@ -1,0 +1,91 @@
+local _, S = ...
+local G = S.geometry
+local function unavailable(reason) return {status="Nicht verfügbar",reason=reason} end
+S.unavailable = unavailable
+local escaped = {['"']='\\"',['\\']='\\\\',['\n']='\\n',['\r']='\\r',['\t']='\\t'}
+local function quote(s)
+    return '"'..s:gsub('[%z\1-\31\\"]',function(c)
+        return escaped[c] or string.format("\\u%04x",c:byte())
+    end)..'"'
+end
+local function encode(v,multiline)
+    local separator=multiline and ",\n" or ","
+    if type(v)=="string" then return quote(v) end
+    if type(v)=="boolean" then return tostring(v) end
+    if type(v)=="number" then
+        assert(G.number(v),"Ungültige JSON-Zahl")
+        return (("%.15g"):format(v):gsub(",","."))
+    end
+    local out={}
+    if v[1]~=nil then
+        for i,item in ipairs(v) do out[i]=encode(item,multiline) end
+        return "["..table.concat(out,separator).."]"
+    end
+    for key,item in pairs(v) do out[#out+1]=quote(key)..":"..encode(item,multiline) end
+    table.sort(out)
+    return "{"..table.concat(out,separator).."}"
+end
+S.json=encode
+
+local function coordinates(r, ref, view, scale, factor)
+    local normalized=G.map(r,ref,1/(ref.right-ref.left),1/(ref.bottom-ref.top))
+    local raw=factor and G.map(r,view,factor,factor)
+    return {localUI=G.map(r,ref,1/scale,1/scale), normalized=normalized,
+        previewPx=raw or {status="Nicht verifiziert",reason="Pixelkalibrierung"},
+        pixelRange=raw and G.cover(raw) or {status="Nicht verifiziert",reason="Pixelkalibrierung"}}
+end
+
+function S.profile(scene,canvas)
+    local view=assert(G.rect(canvas),"Vorschaufläche fehlt")
+    local sw,sh,factor=G.screen()
+    local scale=scene.root:GetEffectiveScale()
+    local ref,rects=scene:bounds()
+    local version,build,_,interface=GetBuildInfo()
+    local missing={status="Nicht verifiziert",reason="Pixelkalibrierung"}
+    local function area(r) return coordinates(r,ref,view,scale,factor) end
+    local p={schemaVersion=1,profileId=scene.item.id.."."..scene.variant.id,
+        verification="Nicht verifiziert",alphaContour={status="Nicht verifiziert",method="Nativer Screenshot erforderlich"},
+        client={version=version,build=build,interface=interface},sources=scene.variant.sources or scene.item.sources,
+        nativeFrame=scene.native or scene.item.native,templates=scene.item.templates[1] and scene.item.templates or unavailable("Kein virtuelles Template für diese Region"),variant=scene.variant.label,
+        resources=scene.resources,referenceAnchor="TOPLEFT",referenceBox="Vereinigung der sichtbaren Teilregions-Bounds",
+        widthUI=(ref.right-ref.left)/scale,heightUI=(ref.bottom-ref.top)/scale,
+        previewSizeUI={width=canvas:GetWidth(),height=canvas:GetHeight()},
+        previewScale=scene.root:GetScale(),effectiveScale=scale,globalUIScale=UIParent:GetEffectiveScale(),
+        previewResolution=factor and G.cover(G.map(view,view,factor,factor)) or missing,
+        screenResolution=(G.number(sw) and G.number(sh)) and {width=sw,height=sh} or missing,
+        baseUnitToPixels=factor or missing,reference=area(ref),nativeFrameBounds=area(assert(G.rect(scene.root))),
+        regions={},anchors={},protection={},sample=scene.sample,
+        coordinates="TOPLEFT; x/u rechts, y/v unten; dx=u*widthUI, dy=-v*heightUI; Pixelbereiche halboffen",
+        protectionRule="Geometrische Reservierungsflächen für Skycoat, einschließlich transparenter Pixel"}
+    for _,key in ipairs(G.order) do
+        local uv=G.points[key]
+        p.anchors[key]={u=uv[1],v=uv[2],dx=uv[1]*p.widthUI,dy=-uv[2]*p.heightUI,
+            previewPx=factor and G.point(p.reference.previewPx,key) or missing}
+    end
+    local nodeIds={}
+    for id,node in pairs(scene.nodes) do nodeIds[node]=id end
+    for i,part in ipairs(scene.parts) do
+        local a=area(rects[i])
+        a.id,a.resource,a.role=part.id,part.resource,part.role
+        a.layoutAnchor=part.anchor
+        a.nativeAnchors=part.sourceAnchors
+        local nativePoints={}
+        for j=1,part.obj:GetNumPoints() do
+            local which,relative,to,dx,dy=part.obj:GetPoint(j)
+            local target=nodeIds[relative]
+            local pos=G.point(a.normalized,which)
+            nativePoints[j]={point=which,relative=target or S.unavailable("Impliziter Vorlagenanker"),
+                relativePoint=to,dxUI=dx,dyUI=dy,u=pos.x,v=pos.y,
+                previewPx=factor and G.point(a.previewPx,which) or missing}
+        end
+        a.frameAnchors=nativePoints[1] and nativePoints or S.unavailable("Kein expliziter Regionsanker")
+
+        local key=part.anchor.point
+        a.anchor={point=key,localUI=G.point(a.localUI,key),normalized=G.point(a.normalized,key),
+            previewPx=factor and G.point(a.previewPx,key) or missing}
+        p.regions[i]=a
+        if part.reserve then p.protection[#p.protection+1]={region=part.id,normalized=a.normalized} end
+    end
+    if #p.protection==0 then p.protection=unavailable("Keine Schutzfläche belegt") end
+    return p
+end

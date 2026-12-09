@@ -1,0 +1,269 @@
+local _, S = ...
+local prefix="UI-HUD-UnitFrame-"
+local function noSnap(texture)
+    texture:SetSnapToPixelGrid(false)
+    texture:SetTexelSnappingBias(0)
+end
+
+local function unit(s,v)
+    local player=s.item.id=="player"
+    local kind=player and "Player" or "Target"
+    local base=prefix..kind.."-PortraitOn"
+    local p=player and "TOPLEFT" or "TOPRIGHT"
+    s.root:SetSize(232,100)
+    s.sample={displayID=892,name=player and "Feron" or "Schattenklaue",level=30,
+        health=v.id=="full" and 100 or 64,mana=v.id=="full" and 100 or 38,
+        tapped=not player,classification=v.id=="elite" and "elite" or "normal"}
+    local portrait=s.root:CreateTexture(nil,"BACKGROUND",nil,1)
+    local size=player and 60 or 58
+    portrait:SetSize(size,size)
+    assert(SetPortraitTextureFromCreatureDisplayID,"Porträt-API fehlt")
+    SetPortraitTextureFromCreatureDisplayID(portrait,s.sample.displayID)
+    s.resources.portrait={type="creatureDisplayID",id=s.sample.displayID,verification="Nicht verifiziert"}
+    s:place("portrait",portrait,"portrait","texture",p,nil,p,player and 24 or -26,-19,true)
+    s:mask("portraitMask",portrait,player and prefix.."Player-Portrait-Mask" or "CircleMask",
+        player and 60 or 57,player and 60 or 57,"portrait","TOPLEFT",0,player and 0 or -1)
+    noSnap(s:texture("border",base,"BACKGROUND",2,nil,nil,"CENTER"))
+    if not player then
+        local rep=s:texture("reaction",base.."-Type","BORDER",0,nil,nil,"TOPRIGHT",nil,"TOPRIGHT",-82,-26)
+        rep:SetVertexColor(.5,.5,.5)
+        portrait:SetVertexColor(.5,.5,.5)
+        if v.id=="elite" then
+            s:texture("elite",base.."-Boss-Gold","ARTWORK",2,nil,nil,"TOPRIGHT",nil,"TOPRIGHT",0,1,true)
+        end
+    end
+    local hp=s:bar("health",base.."-Bar-Health",player and 124 or 126,20,s.sample.health,
+        "TOPLEFT",nil,"TOPLEFT",player and 87 or 21,player and -43 or -41,true)
+    s:mask("healthMask",hp,base.."-Bar-Health-Mask",nil,player and 32 or nil,"health","TOPLEFT",
+        player and -2 or -1,6)
+    local mp=s:bar("mana",base.."-Bar-Mana",player and 124 or 134,10,s.sample.mana,
+        "TOPLEFT",nil,"TOPLEFT",player and 87 or 17,player and -61 or -60,true)
+    s:mask("manaMask",mp,base.."-Bar-Mana-Mask",nil,nil,"mana","TOPLEFT",player and -2 or -61,player and 2 or 3)
+    if player then
+        s:font("name","GameFontNormalSmall",s.sample.name,116,12,"CENTER","CENTER",nil,"TOPLEFT",149,-37,true)
+    else
+        s:font("name","GameFontNormalSmall",s.sample.name,117,12,"CENTER","TOPLEFT","reaction","TOPRIGHT",-126,-4,true)
+    end
+    local edge=player and "BOTTOMLEFT" or "BOTTOMRIGHT"
+    local circleTemplate=player and "PlayerLevelBackgroundCircleTemplate" or "LevelBackgroundCircleTemplate"
+    s:atlasInfo(prefix.."SmallCircle")
+    local circle=s.root:CreateTexture(nil,"OVERLAY",circleTemplate,3)
+    s:place("levelCircle",circle,prefix.."SmallCircle","texture",edge,nil,edge,player and 13 or -13,7)
+    local template=player and "PlayerLevelTextTemplate" or "LevelTextTemplate"
+    local level=s.root:CreateFontString(nil,"OVERLAY",template)
+    level:SetText(tostring(s.sample.level))
+    level:SetDrawLayer("OVERLAY",4)
+    if player then
+        level:SetTextColor(1,1,1)
+    else
+        local c=QuestDifficultyColors.standard
+        level:SetVertexColor(c.r,c.g,c.b)
+    end
+    s.resources[template]={type="fontTemplate",font="WhiteLargeNumberFont"}
+    s:place("level",level,template,"font","CENTER","levelCircle","CENTER",0,-.5,true)
+end
+
+local function minimap(s)
+    local frame="UI-HUD-Minimap-Frame"
+    local info=s:atlasInfo(frame)
+    s.root:SetSize(info.width,info.height)
+    s:texture("compass",frame,"OVERLAY",2,nil,nil,"CENTER",nil,"CENTER",0,0,true)
+    s:atlasInfo("ui-hud-minimap-frame-generic-mask")
+    -- Cartographic content belongs to the engine. Only reserve its actual frame rectangle.
+    local map=CreateFrame("Frame",nil,s.root)
+    map:SetSize(198,198)
+    s:place("mapViewport",map,"ui-hud-minimap-frame-generic-mask","layout","CENTER",nil,"CENTER",0,0,true)
+    s.sample={mode="fixed",terrain=S.unavailable("Native Kartenprojektion"),shape="Runder Kompassrahmen"}
+end
+
+-- Fixed Camelot cluster, header above, ordinary mouse UI, no mail/events or coordinate readout.
+local function minimapCluster(s)
+    s.native="MinimapCluster"
+    s.root:SetSize(256,256)
+    local frame="UI-HUD-Minimap-Frame"
+    s:texture("compass",frame,"OVERLAY",2,nil,nil,"TOP",nil,"TOP",10,-30,true)
+    local atlas="ui-hud-minimap-header-button"
+    s:texture("header",atlas,"ARTWORK",0,nil,nil,"TOP",nil,"TOP",10,0,true)
+    local zone=s:font("zone","GameFontHighlightSmall","Dun Morogh",110,12,"LEFT","LEFT","header","LEFT",8,-1,true)
+    zone:SetTextColor(.1,1,.1)
+    s:texture("trackingBack","ui-hud-minimap-button","BACKGROUND",0,17,17,"RIGHT","header","LEFT")
+    s:texture("tracking","ui-hud-minimap-tracking-button","ARTWORK",0,nil,nil,"CENTER","trackingBack","CENTER",0,0,true)
+    s:texture("calendar","ui-hud-minimap-calendar-button","ARTWORK",0,nil,nil,"TOPLEFT","header","TOPRIGHT",-4,0,true)
+    s:texture("addons","ui-hud-minimap-addon-indicator","ARTWORK",0,nil,nil,"TOPLEFT","calendar","BOTTOMLEFT",-1,1,true)
+    local count=s:font("addonCount","GameFontHighlightSmall","1",nil,nil,"CENTER","CENTER","addons","CENTER",0,0,true)
+    count:SetScale(.9)
+    s.sample={mode="fixed",zoneText="Dun Morogh",addonCount=1,coordinates=false,calendarAlarm=false,
+        terrain="Natives Kartenwidget, Inhalt ortsabhängig"}
+    local ok,map=pcall(S.privateMap,s,s.root)
+    if ok then
+        map:SetSize(198,198)
+        s:place("mapViewport",map,"ui-hud-minimap-frame-generic-mask","nativeRenderer","CENTER","compass","CENTER",0,0,true)
+        -- A child frame draws above the parent's regions. Put the native compass on a separate, higher layer.
+        local front=CreateFrame("Frame",nil,s.root)
+        front:SetAllPoints(s.root)
+        front:SetFrameLevel(map:GetFrameLevel()+1)
+        s.nodes.compass:SetParent(front)
+    else
+        local viewport=CreateFrame("Frame",nil,s.root)
+        viewport:SetSize(198,198)
+        s:place("mapViewport",viewport,"ui-hud-minimap-frame-generic-mask","layout","CENTER","compass","CENTER",0,0,true)
+        s.partial=true
+        s.sample.omissions={{region="mapViewport",status="Nicht verfügbar",reason="Kein isolierter nativer Kartenrenderer"}}
+        s.sample.terrain=S.unavailable("Kein isolierter nativer Kartenrenderer")
+    end
+end
+
+local function actions(s,v)
+    local n=v.count
+    local horizontal=v.axis=="x"
+    local span=45+(n-1)*47
+    s.root:SetSize(horizontal and span or 45,horizontal and 45 or span)
+    s.sample={slots=n,axis=v.axis,padding=2,iconSize=45,firstSlotSpell=v.spell,barArt=false}
+    for i=1,n do
+        local id="slot"..i
+        local x=horizontal and (i-1)*47 or 0
+        local y=horizontal and 0 or -(i-1)*47
+        s:texture(id,"UI-HUD-ActionBar-IconFrame-Background","BACKGROUND",0,45,45,
+            "TOPLEFT",nil,"TOPLEFT",x,y,true)
+        if i==1 and v.spell then
+            local file=C_Spell.GetSpellTexture(v.spell)
+            assert(file and file>0,"Kein Forever-Zaubersymbol für "..v.spell)
+            local key="spell:"..v.spell
+            s.resources[key]={type="spellIcon",spellID=v.spell,fileID=file}
+            local icon=s.root:CreateTexture(nil,"BACKGROUND")
+            icon:SetSize(45,45)
+            icon:SetTexture(file)
+            s:place(id.."Icon",icon,key,"texture","CENTER",id,"CENTER",0,0,true)
+            s:mask(id.."Mask",icon,"UI-HUD-ActionBar-IconFrame-Mask",45,45,id,"CENTER",0,0)
+        end
+        s:texture(id.."Border","UI-HUD-ActionBar-IconFrame-AddRow","OVERLAY",0,51,51,"TOPLEFT",id,"TOPLEFT")
+    end
+end
+
+local function tracker(s,v)
+    local full=v.id=="line"
+    s.native="ObjectiveTrackerFrame"
+    local function track(id,obj,resource,p,relative,other,x,y,role)
+        s:register(id,obj,resource,role or "texture",{point=p,relative=relative,relativePoint=other,dx=x,dy=y},true)
+    end
+    s.root:SetSize(260,32)
+    local primary=CreateFrame("Frame",nil,s.root,"ObjectiveTrackerContainerHeaderTemplate")
+    primary:SetPoint("TOPLEFT",s.root,"TOPLEFT")
+    primary.MinimizeButton:SetScript("OnClick",nil)
+    primary.MinimizeButton:EnableMouse(false)
+    primary.FilterButton:Hide()
+    primary:EnableMouse(false)
+    primary:SetCollapsed(not full)
+    primary.Text:SetText(assert(TRACKER_ALL_OBJECTIVES))
+    local mainAtlas="ui-questtracker-primary-objective-header"
+    local controlAtlas=full and "ui-questtrackerbutton-collapse-all" or "ui-questtrackerbutton-expand-all"
+    s:atlasInfo(mainAtlas)
+    s:atlasInfo(controlAtlas)
+    track("primary",primary,"ObjectiveTrackerContainerHeaderTemplate","TOPLEFT","native","TOPLEFT",0,0,"layout")
+    track("primaryArt",primary.Background,mainAtlas,"CENTER","primary","CENTER",0,0)
+    track("primaryTitle",primary.Text,"ObjectiveTrackerHeaderFont","LEFT","primary","LEFT",7,0,"font")
+    track("primaryToggle",primary.MinimizeButton:GetNormalTexture(),controlAtlas,"RIGHT","primary","RIGHT",-1,0)
+    s.resources.ObjectiveTrackerHeaderFont={type="font"}
+    s.sample={rows=full and 1 or 0,collapsed=not full,backgroundOpacity=0,poi=false,filter=false}
+    if not full then return end
+    local header=CreateFrame("Frame",nil,s.root,"ObjectiveTrackerModuleHeaderTemplate")
+    header:SetPoint("TOPLEFT",s.root,"TOPLEFT",0,-38)
+    header.Text:SetText(assert(TRACKER_HEADER_QUESTS))
+    header.MinimizeButton:SetScript("OnClick",nil)
+    header.MinimizeButton:EnableMouse(false)
+    header:EnableMouse(false)
+    track("nativeHeader",header,"ObjectiveTrackerModuleHeaderTemplate","TOPLEFT","native","TOPLEFT",0,-38,"layout")
+    track("nativeToggle",header.MinimizeButton,"ObjectiveTrackerModuleMinimizeButtonTemplate","RIGHT","nativeHeader","RIGHT",1,0,"layout")
+    local headerAtlas="UI-QuestTracker-Secondary-Objective-Header"
+    local toggleAtlas="ui-questtrackerbutton-secondary-collapse"
+    s:atlasInfo(headerAtlas)
+    s:atlasInfo(toggleAtlas)
+    track("header",header.Background,headerAtlas,"CENTER","nativeHeader","CENTER",0,0)
+    track("headerTitle",header.Text,"ObjectiveTrackerHeaderFont","LEFT","nativeHeader","LEFT",7,0,"font")
+    track("toggle",header.MinimizeButton:GetNormalTexture(),toggleAtlas,"CENTER","nativeToggle","CENTER",0,0)
+    s.resources.ObjectiveTrackerHeaderFont={type="font"}
+    s.sample.questID=182
+    s.sample.creatureID=706
+    do
+        local title=s:font("quest","ObjectiveTrackerLineFont","A Troll Cave",240,nil,"LEFT","TOPLEFT",nil,"TOPLEFT",20,-74,true)
+        local color=OBJECTIVE_TRACKER_COLOR.Header
+        title:SetTextColor(color.r,color.g,color.b)
+        local line=CreateFrame("Frame",nil,s.root,"ObjectiveTrackerLineTemplate")
+        line:SetScript("OnHyperlinkClick",nil)
+        line:EnableMouse(false)
+        line:SetWidth(240)
+        line:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-4)
+        line.Text:SetText("Frostmane Troll Whelp: 2/5")
+        local normal=OBJECTIVE_TRACKER_COLOR.Normal
+        line.Text:SetTextColor(normal.r,normal.g,normal.b)
+        line.Dash:SetTextColor(normal.r,normal.g,normal.b)
+        line:SetHeight(line.Text:GetStringHeight())
+        track("nativeLine",line,"ObjectiveTrackerLineTemplate","TOPLEFT","quest","BOTTOMLEFT",0,-4,"layout")
+        track("dash",line.Dash,"ObjectiveTrackerLineFont","TOPLEFT","nativeLine","TOPLEFT",0,1,"font")
+        track("objective",line.Text,"ObjectiveTrackerLineFont","LEFT","dash","RIGHT",0,0,"font")
+        s.root:SetHeight(74+title:GetHeight()+4+line:GetHeight())
+    end
+end
+
+local function xp(s,v)
+    local pad=v.id=="gamepad"
+    local w,n=pad and 596 or 1192,pad and 10 or 20
+    s.root:SetSize(w,17)
+    s.sample={segments=n,rested=false,experiencePercent=42,gamepad=pad}
+    local bgAtlas="UI-HUD-ExperienceBar-Background"
+    s:atlasInfo(bgAtlas)
+    local bg=CreateFrame("Frame",nil,s.root,"ForeverUIStudioXPBackgroundTemplate")
+    bg:SetSize(w-3,14)
+    bg:SetPoint("BOTTOMLEFT",s.root,"BOTTOMLEFT",1,2)
+    s:register("background",bg.Background,bgAtlas,"texture",
+        {point="CENTER",relative="experience",relativePoint="CENTER",dx=0,dy=0})
+    s:bar("experience","UI-HUD-ExperienceBar-Fill-Experience",w-3,14,42,"BOTTOMLEFT",nil,"BOTTOMLEFT",1,2,true)
+    s.nodes.experience:SetFrameLevel(bg:GetFrameLevel()+1)
+    local atlas="UI-HUD-ExperienceBar-Frame"
+    s:atlasInfo(atlas)
+    local overlay=CreateFrame("Frame",nil,s.root,"ForeverUIStudioXPBorderTemplate")
+    overlay:SetAllPoints(s.root)
+    overlay:SetFrameLevel(s.nodes.experience:GetFrameLevel()+1)
+    s:register("border",overlay.BarFrameTexture,atlas,"texture",
+        {point="CENTER",relative="native",relativePoint="CENTER",dx=0,dy=0})
+    local divider="ui-hud-experiencebar-divider"
+    s:atlasInfo(divider)
+    for i=1,n-1 do
+        local d=CreateFrame("Frame",nil,overlay,"StatusBarDividerTemplate")
+        PixelUtil.SetPoint(d,"LEFT",s.root,"LEFT",w*i/n,0)
+        s:register("divider"..i,d.BarDividerTexture,divider,"texture",
+            {point="LEFT",relative="native",relativePoint="LEFT",dx=w*i/n,dy=0,snapping="PixelUtil.SetPoint"},false)
+    end
+end
+
+local function variants(...)
+    local list={...}
+    for _,v in ipairs(list) do v.id,v.label=v[1],v[2] end
+    return list
+end
+local function item(id,label,native,templates,build,vs,paths)
+    local src={frameXML="https://github.com/Gethe/wow-ui-source/tree/d9c22e32cb240afb82bb2ecefbb78ef935333f59",
+        compatibleFrameXML="https://github.com/Gethe/wow-ui-source/tree/733304ddcbc8d5253be566457fd2e95f59985d76",
+        resources="https://github.com/Ketho/BlizzardInterfaceResources/tree/bac27281b3eefc8d1cce526c96ad63a2039d41ad",
+        baselineBuild=71139,files=paths}
+    return {id=id,label=label,native=native,templates=templates,build=build,variants=vs,sources=src}
+end
+S.items={
+    item("player","PlayerFrame","PlayerFrame",{"PlayerLevelTextTemplate","PlayerLevelBackgroundCircleTemplate"},unit,
+        variants({"full","Volle Balken"},{"partial","Teilgefüllte Balken"}),
+        {"Blizzard_UnitFrame/Mainline/PlayerFrame.xml","Blizzard_UnitFrame/Camelot/PlayerFrame.lua","Blizzard_UnitFrame/Camelot/PlayerFrameTemplates.xml","Blizzard_CharacterCreate/Camelot/Blizzard_CharacterCreate.lua"}),
+    item("target","TargetFrame","TargetFrame",{"TargetFrameTemplate","LevelTextTemplate","LevelBackgroundCircleTemplate"},unit,
+        variants({"normal","Normal · angetappt"},{"elite","Elite · angetappt"}),
+        {"Blizzard_UnitFrame/Mainline/TargetFrame.xml","Blizzard_UnitFrame/Mainline/TargetFrame.lua","Blizzard_UnitFrame/Camelot/TargetFrame.lua","Blizzard_UnitFrame/Camelot/TargetFrameUtils.lua","Blizzard_UnitFrame/Camelot/TargetFrameTemplates.xml","Blizzard_CharacterCreate/Camelot/Blizzard_CharacterCreate.lua"}),
+    item("minimap","Minimap","MinimapCompassTexture",{},minimap,variants({"cluster","Runde Minimap · Gesamtansicht",capture=minimapCluster},{"fixed","Kompassrahmen · isoliert"}),
+        {"Blizzard_Minimap/Mainline/Minimap.xml","Blizzard_Minimap/Mainline/Minimap.lua","Blizzard_Minimap/Camelot/Minimap.lua","Blizzard_Minimap/Camelot/MinimapZoneTextButton.xml","Blizzard_Minimap/Camelot/MinimapTrackingButton.xml","Blizzard_Minimap/Camelot/GameTimeFrameTemplate.xml","Blizzard_Minimap/Camelot/AddonCompartment.xml","Blizzard_Minimap/Camelot/AddonCompartment.lua"}),
+    item("quests","Quest Tracker","QuestObjectiveTracker",{"ObjectiveTrackerContainerHeaderTemplate","ObjectiveTrackerModuleHeaderTemplate","ObjectiveTrackerLineTemplate"},tracker,
+        variants({"empty","Eingeklappt · keine Zeilen"},{"line","Geöffnet · eine Zielzeile"}),
+        {"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerBlock.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerFonts.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.lua","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
+    item("actions","Action Bars","MultiBarRight",{"ActionButtonTemplate"},actions,
+        variants({"h6","Horizontal · 6",axis="x",count=6},{"v6","Vertikal · 6",axis="y",count=6},{"h12","Horizontal · 12",axis="x",count=12},{"v12","Vertikal · 12",axis="y",count=12},{"attack","6 Slots · Angriff",axis="x",count=6,spell=6603}),
+        {"Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml","Blizzard_ActionBar/Mainline/ActionButtonOverrides.lua","Blizzard_ActionBar/Shared/ActionBar.lua","Blizzard_ActionBar/Shared/MultiActionBars.xml","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
+    item("xp","XP-Leiste","MainStatusTrackingBarContainer",{"ExpStatusBarTemplate","StatusBarDividerTemplate"},xp,
+        variants({"keyboard","Tastatur · 20 Segmente"},{"gamepad","Gamepad · 10 Segmente"}),
+        {"Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingManagerOverrides.lua","Blizzard_StatusTrackingBar/Mainline/ExpBarOverrides.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBar.xml"})
+}

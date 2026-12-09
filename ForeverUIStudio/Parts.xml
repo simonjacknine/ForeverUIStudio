@@ -1,0 +1,14 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <!-- Visual declarations from StatusTrackingBar.xml and StatusTrackingBarTemplate.xml.
+         Let the client resolve the original implicit texture anchors and atlas sizing. -->
+    <Frame name="ForeverUIStudioXPBorderTemplate" virtual="true">
+        <Layers><Layer level="OVERLAY">
+            <Texture parentKey="BarFrameTexture" atlas="UI-HUD-ExperienceBar-Frame" useAtlasSize="true"/>
+        </Layer></Layers>
+    </Frame>
+    <Frame name="ForeverUIStudioXPBackgroundTemplate" virtual="true">
+        <Layers><Layer level="BACKGROUND">
+            <Texture parentKey="Background" atlas="UI-HUD-ExperienceBar-Background"/>
+        </Layer></Layers>
+    </Frame>
+</Ui>
