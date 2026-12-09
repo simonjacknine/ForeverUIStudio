@@ -1,0 +1,8 @@
+{
+  "flavors": {
+    "Forever": {
+      "version": "1.60.1",
+      "interface": 16001
+    }
+  }
+}
