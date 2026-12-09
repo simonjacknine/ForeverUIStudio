@@ -89,6 +89,9 @@ function frames:SetScale(s) self.scale=s end
 function frames:GetEffectiveScale() return self.scale*(self.parent and self.parent:GetEffectiveScale() or 1) end
 function frames:SetSize(w,h) self.w,self.h=w,h end
 function frames:SetWidth(w) self.w=w end
+function frames:SetVerticalScroll(offset) self.scrollOffset=offset end
+function frames:GetVerticalScroll() return self.scrollOffset or 0 end
+function frames:SetIgnoreParentAlpha(value) self.ignoreAlpha=value end
 function frames:SetHeight(h) self.h=h end
 function frames:SetPoint(p,rel,rp,x,y)
     if type(rel)=="number" then x,y,rel,rp=rel,rp,self.parent,p end

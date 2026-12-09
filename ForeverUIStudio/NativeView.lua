@@ -4,7 +4,7 @@ local G=S.geometry
 -- Read one visible Blizzard tree once. All setters below receive newly created Studio objects.
 -- Do not run original OnLoad, secure handlers, navigation, or unit/action button scripts.
 local roots={player="PlayerFrame",target="TargetFrame",minimap="MinimapCluster",
-    quests="ObjectiveTrackerFrame",actions="MainActionBar",xp="MainStatusTrackingBarContainer"}
+    quests="ObjectiveTrackerFrame",xp="MainStatusTrackingBarContainer"}
 local strata={BACKGROUND=0,LOW=1,MEDIUM=2,HIGH=3,DIALOG=4,FULLSCREEN=5,FULLSCREEN_DIALOG=6,TOOLTIP=7}
 local function public(v)
     assert(not (issecretvalue and issecretvalue(v)),"Geschützter Clientwert")
@@ -81,8 +81,15 @@ local function capture(s)
         o:Show()
         return o
     end
-    local name=roots[s.item.id]
-    local original=assert(_G[name],"Originalframe fehlt: "..name)
+    local name=roots[s.item.id] or s.item.native
+    local original
+    if s.item.catalog then
+        original=S.resolveCatalogFrame(s.item,true)
+        assert(original and original.GetRegions and original.GetChildren,
+            "Dieses Original ist noch nicht verfügbar. Öffne es im Spiel und wähle Neu vermessen.")
+    else
+        original=assert(_G[name],"Originalframe fehlt: "..name)
+    end
     readObject(original)
     if s.item.id=="xp" then
         local shown=original:GetShownBar()
@@ -94,12 +101,13 @@ local function capture(s)
             name="SecondaryStatusTrackingBarContainer"
         end
     end
-    assert(original:IsVisible(),"Originalframe ist ausgeblendet: "..name)
+    local hidden=not public(original:IsVisible())
     local origin=assert(G.rect(original),"Native Framegeometrie nicht verfügbar")
     local unit=public(original:GetEffectiveScale())
     s.root:SetSize((origin.right-origin.left)/unit,(origin.bottom-origin.top)/unit)
     s.native=name
     s.sample={mode="Nativer sichtbarer Zustand bei der Erfassung",omissions={}}
+    if hidden then s.sample.mode="Nativer Layoutzustand eines ausgeblendeten Frames" end
     local omitted=s.sample.omissions
     local layers,levels={},{}
     local function issue(id,reason)
@@ -125,10 +133,11 @@ local function capture(s)
         else
             local file=public(o:GetTextureFileID())
             if not file or file==0 then file=public(o:GetTexture()) end
-            assert(type(file)=="number" and file>0,"Kein auflösbares natives Texturbild")
+            local path=type(file)=="string" and file~=""
+            assert(path or (type(file)=="number" and file>0),"Kein auflösbares natives Texturbild")
             t:SetTexture(file)
             asset="file:"..file
-            s.resources[asset]={type="file",id=file}
+            s.resources[asset]=path and {type="file",path=file} or {type="file",id=file}
         end
         t:SetTexCoord(values(o:GetTexCoord()))
         t:SetBlendMode(values(o:GetBlendMode()))
@@ -185,7 +194,7 @@ local function capture(s)
         elseif kind=="Texture" then
             copy=take("Texture",owner)
             local success,result=pcall(function()
-                if id:match("%.PlayerPortrait$") or (s.item.id=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
+                if (s.item.id=="player" and id:match("%.PlayerPortrait$")) or (s.item.id=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
                     SetPortraitTexture(copy,s.item.id)
                     copy:SetVertexColor(values(o:GetVertexColor()))
                     local key="portrait:"..s.item.id
@@ -233,7 +242,7 @@ local function capture(s)
     end
     local function walk(frame,parent,id)
         readObject(frame)
-        if not public(frame:IsShown()) then return end
+        if frame~=original and not public(frame:IsShown()) then return end
         local alpha=public(frame:GetEffectiveAlpha())
         if alpha==0 then return end
         local kind=frame:GetObjectType()
@@ -266,12 +275,13 @@ local function capture(s)
         local function visit(child,n,isFrame)
             readObject(child)
             if not public(child:IsShown()) then return end
-            local location=public(child:GetSourceLocation()) or ""
+            local location=child.GetSourceLocation and public(child:GetSourceLocation()) or ""
             local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
             if addon and not addon:match("^Blizzard_") then return end
             local key=public(child:GetParentKey())
             if not key or key=="" then key=public(child:GetName()) or (child:GetObjectType()..n) end
             local childId=id.."."..tostring(key)
+
             if isFrame then walk(child,holder,childId)
             else region(child,holder,childId,alpha,frame,kind=="StatusBar" and frame) end
         end
@@ -303,9 +313,9 @@ local function capture(s)
     if #omitted==0 then s.sample.omissions=nil else s.partial=true end
 end
 
+S.captureOriginal=capture
+
 local nativeSourceFiles={
-    actions={"Blizzard_ActionBar/Mainline/MainActionBar.xml","Blizzard_ActionBar/Shared/MainActionBar.lua",
-        "Blizzard_ActionBar/Camelot/MainMenuBarEndCaps.xml","Blizzard_ActionBar/Mainline/MainActionBarOverrides.lua"},
     quests={"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.lua"},
     minimap={"Blizzard_Minimap/Camelot/MinimapIndicatorFrameTemplate.xml"},
 }
@@ -315,5 +325,7 @@ for _,item in ipairs(S.items) do
     sources.files={}
     for _,file in ipairs(item.sources.files) do sources.files[#sources.files+1]=file end
     for _,file in ipairs(nativeSourceFiles[item.id] or {}) do sources.files[#sources.files+1]=file end
-    item.variants[#item.variants+1]={id="native",label="Nativer Gesamtzustand",capture=capture,sources=sources}
+    if item.id~="actions" then
+        item.variants[#item.variants+1]={id="native",label="Nativer Gesamtzustand",capture=capture,sources=sources}
+    end
 end

@@ -113,33 +113,6 @@ local function minimapCluster(s)
     end
 end
 
-local function actions(s,v)
-    local n=v.count
-    local horizontal=v.axis=="x"
-    local span=45+(n-1)*47
-    s.root:SetSize(horizontal and span or 45,horizontal and 45 or span)
-    s.sample={slots=n,axis=v.axis,padding=2,iconSize=45,firstSlotSpell=v.spell,barArt=false}
-    for i=1,n do
-        local id="slot"..i
-        local x=horizontal and (i-1)*47 or 0
-        local y=horizontal and 0 or -(i-1)*47
-        s:texture(id,"UI-HUD-ActionBar-IconFrame-Background","BACKGROUND",0,45,45,
-            "TOPLEFT",nil,"TOPLEFT",x,y,true)
-        if i==1 and v.spell then
-            local file=C_Spell.GetSpellTexture(v.spell)
-            assert(file and file>0,"Kein Forever-Zaubersymbol für "..v.spell)
-            local key="spell:"..v.spell
-            s.resources[key]={type="spellIcon",spellID=v.spell,fileID=file}
-            local icon=s.root:CreateTexture(nil,"BACKGROUND")
-            icon:SetSize(45,45)
-            icon:SetTexture(file)
-            s:place(id.."Icon",icon,key,"texture","CENTER",id,"CENTER",0,0,true)
-            s:mask(id.."Mask",icon,"UI-HUD-ActionBar-IconFrame-Mask",45,45,id,"CENTER",0,0)
-        end
-        s:texture(id.."Border","UI-HUD-ActionBar-IconFrame-AddRow","OVERLAY",0,51,51,"TOPLEFT",id,"TOPLEFT")
-    end
-end
-
 local function tracker(s,v)
     local full=v.id=="line"
     s.native="ObjectiveTrackerFrame"
@@ -260,9 +233,9 @@ S.items={
     item("quests","Quest Tracker","QuestObjectiveTracker",{"ObjectiveTrackerContainerHeaderTemplate","ObjectiveTrackerModuleHeaderTemplate","ObjectiveTrackerLineTemplate"},tracker,
         variants({"empty","Eingeklappt · keine Zeilen"},{"line","Geöffnet · eine Zielzeile"}),
         {"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerBlock.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerFonts.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.lua","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
-    item("actions","Action Bars","MultiBarRight",{"ActionButtonTemplate"},actions,
-        variants({"h6","Horizontal · 6",axis="x",count=6},{"v6","Vertikal · 6",axis="y",count=6},{"h12","Horizontal · 12",axis="x",count=12},{"v12","Vertikal · 12",axis="y",count=12},{"attack","6 Slots · Angriff",axis="x",count=6,spell=6603}),
-        {"Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml","Blizzard_ActionBar/Mainline/ActionButtonOverrides.lua","Blizzard_ActionBar/Shared/ActionBar.lua","Blizzard_ActionBar/Shared/MultiActionBars.xml","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
+    item("actions","Action Bars","MainActionBar",{},S.buildActionBar,
+        variants({"modular","ActionBar-Module"}),
+        {"Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua","Blizzard_EditMode/Shared/EditModeManager.lua","Blizzard_EditMode/Mainline/EditModePresetLayouts.lua","Blizzard_MicroMenu/Mainline/MainMenuBarMicroMenuTemplate.xml","Blizzard_ActionBar/Mainline/MainActionBar.xml","Blizzard_ActionBar/Camelot/MainMenuBarEndCaps.xml","Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml","Blizzard_ActionBar/Shared/MultiActionBars.xml","Blizzard_MicroMenu/Camelot/MainMenuBarMicroMenu.xml","Blizzard_MainMenuBarBagButtons/Camelot/MainMenuBarBagButtons.xml","Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua"}),
     item("xp","XP-Leiste","MainStatusTrackingBarContainer",{"ExpStatusBarTemplate","StatusBarDividerTemplate"},xp,
         variants({"keyboard","Tastatur · 20 Segmente"},{"gamepad","Gamepad · 10 Segmente"}),
         {"Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingManagerOverrides.lua","Blizzard_StatusTrackingBar/Mainline/ExpBarOverrides.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBar.xml"})

@@ -90,6 +90,6 @@ function Scene:center()
     local s=self.root:GetEffectiveScale()
     self.root:ClearAllPoints()
     self.root:SetPoint("CENTER",self.root:GetParent(),"CENTER",
-        (native.left+native.right-r.left-r.right)/(2*s),
-        (r.top+r.bottom-native.top-native.bottom)/(2*s))
+        (native.left+native.right-r.left-r.right)/(2*s)+(self.offsetX or 0)/self.root:GetScale(),
+        (r.top+r.bottom-native.top-native.bottom)/(2*s)+(self.offsetY or 0)/self.root:GetScale())
 end
