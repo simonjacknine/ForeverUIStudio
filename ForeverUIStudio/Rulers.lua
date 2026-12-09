@@ -15,7 +15,7 @@ function S.rulers(canvas)
         clear(labels)
         local factor=profile.baseUnitToPixels
         if type(factor)~="number" then return end
-        local k=factor*self:GetEffectiveScale()
+        local k=factor*self:GetEffectiveScale()/(profile.simulation and canvas:GetScale() or 1)
         local w,h=self:GetWidth()*k,self:GetHeight()*k
         local nl,nt=0,0
         local function line(x,y,width,height,r,g,b,a)
@@ -51,7 +51,11 @@ function S.rulers(canvas)
             local main=y%major==0
             line(0,y,w,1,1,1,1,main and .25 or .09)
             line(0,y,main and 9 or 4,1,.7,.8,.9,1)
-            if main and y>0 then label(y,3,y+1) end
+            if main and y>0 then
+                label(y,3,y+1)
+                -- The sidebar overlays the left edge of the full-screen canvas.
+                label(y,w-44*k,y+1)
+            end
         end
         local b=area.pixelRange
         local l,t,r,d=b.left,b.top,b.right,b.bottom
