@@ -47,3 +47,7 @@ Die Umrechnung nutzt die physische Client-Auflösung, Forevers 768 Basis-Einheit
 Die [Quellen- und Build-Liste](SOURCES.md) dokumentiert die Adapter und den Stand der Abnahme. [Beispiel-JSON für alle Varianten](examples/profiles.json) zeigt das Exportformat mit ausdrücklich gekennzeichneten simulierten Layouts. Für Maße aus deiner eigenen Sitzung verwende den Export im Spiel.
 
 Aus dem Repository-Stamm führt `texlua tests/run.lua` die automatisierten Prüfungen aus. Mit `texlua tests/run.lua --examples` lassen sich die Beispiele neu erzeugen.
+
+## Releases
+
+Der [Release-Ablauf](RELEASE.md) beschreibt den automatischen ZIP-Build für GitHub und den Upload für WoW Forever auf CurseForge.

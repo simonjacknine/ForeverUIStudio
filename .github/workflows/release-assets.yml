@@ -1,0 +1,62 @@
+name: Build GitHub release assets
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-assets-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.repository.id == 1489759235
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Lua test runner
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends texlive-binaries
+      - name: Run Lua and release tests
+        run: |
+          texlua tests/run.lua
+          python3 -m unittest discover -s tests
+      - name: Build and verify installable ZIP and checksum
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            RELEASE_TAG="$(sed -n 's/^## Version: //p' ForeverUIStudio/ForeverUIStudio.toc | tr -d '\r' | sed 's/^/v/')"
+          fi
+          python3 tools/package_release.py "$RELEASE_TAG" dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forever-ui-studio-release
+          path: dist/
+          if-no-files-found: error
+  attach:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: forever-ui-studio-release
+          path: dist
+      - name: Attach packages to existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/*.zip dist/SHA256SUMS.txt
