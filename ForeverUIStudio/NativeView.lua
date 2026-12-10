@@ -213,16 +213,15 @@ local function capture(s)
             local opacity=o:IsIgnoringParentAlpha() and 1 or alpha
             copy:SetAlpha(public(o:GetAlpha())*opacity)
             if bar and o==bar:GetStatusBarTexture() then
-                -- Retain the native interpolation, fill direction and clipping semantics via a private status bar.
+                -- Measure the bar frame. The engine can collapse its fill to zero or leave it without a rectangle.
                 local b=take("StatusBar",owner)
                 layers[#layers+1]={z=(strata[frame:GetFrameStrata()] or 0)*100000+frame:GetFrameLevel(),frame=b}
                 locate(bar,b,id..".statusBar",asset,"statusbar",true)
                 b:SetOrientation(bar:GetOrientation())
                 b:SetReverseFill(public(bar:GetReverseFill()))
                 b:SetMinMaxValues(values(bar:GetMinMaxValues()))
-                b:SetValue(public(bar:GetValue()))
                 assert(b:SetStatusBarTexture(copy),"Native Füllung nicht verfügbar")
-                s:register(id,copy,asset,"texture",{point="TOPLEFT",relative=id..".statusBar",relativePoint="TOPLEFT",dx=0,dy=0},true)
+                b:SetValue(public(bar:GetValue()))
             else
                 locate(o,copy,id,asset,kind=="Texture" and "texture" or "font",true)
             end

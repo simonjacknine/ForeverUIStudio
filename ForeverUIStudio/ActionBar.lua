@@ -241,6 +241,31 @@ local function xpStrip(s,width,y)
     end
 end
 
+local function nativeEndCap(side,button)
+    local caps=MainActionBar and MainActionBar.EndCaps
+    local cap=caps and caps[side]
+    if not cap or not button or cap:IsForbidden() or button:IsForbidden() then return end
+    local anchor=G.rect(button)
+    local texture=cap.Texture
+    local art=texture and not texture:IsForbidden() and G.rect(texture)
+    art=art or G.rect(cap)
+    if not anchor or not art then return end
+    local scale=45/(anchor.bottom-anchor.top)
+    return (art.right-art.left)*scale,(art.bottom-art.top)*scale,(anchor.bottom-art.bottom)*scale
+end
+
+local function gryphon(s,left,right)
+    local id=left and "left" or "right"
+    local side=left and "LeftEndCap" or "RightEndCap"
+    local button=left and ActionButton1 or (not left and MainMenuBarBackpackButton)
+    local ok,w,h,y=pcall(nativeEndCap,side,button)
+    if not ok or not w then
+        -- Camelot's preset places the 154 × 95 end cap 5 units above the center of the 45-unit row.
+        w,h,y=154,95,5+(45-95)/2
+    end
+    image(s,id.."Gryphon","ui-hud-actionbar-gryphon-"..id,"OVERLAY",5,w,h,left and 30-w or right-30,y)
+end
+
 function S.buildActionBar(s)
     local m=s.modules or S.defaultActionModules()
     s.images,s.labels=s.images or {},s.labels or {}
@@ -278,8 +303,8 @@ function S.buildActionBar(s)
         xpStrip(s,xpWidth,stackY)
         stackY=stackY+17+4
     end
-    if m.left then image(s,"leftGryphon","ui-hud-actionbar-gryphon-left","OVERLAY",5,154,95,-124,-20) end
-    if m.right then image(s,"rightGryphon","ui-hud-actionbar-gryphon-right","OVERLAY",5,154,95,right-30,-20) end
+    if m.left then gryphon(s,true,right) end
+    if m.right then gryphon(s,false,right) end
     if m.bar2 then row(s,"bar2","MultiBarBottomLeftButton",60,22,stackY) end
     if m.bar3 then row(s,"bar3","MultiBarBottomRightButton",48,606,stackY) end
     s.root:SetSize(math.max(1,width),math.max(1,stackY+((m.bar2 or m.bar3) and 45 or 0)))
