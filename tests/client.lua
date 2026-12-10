@@ -111,6 +111,7 @@ end
 function frames:ClearAllPoints() self.anchors={} self.all=nil end
 function frames:SetAllPoints(parent) self.all=parent or self.parent end
 function frames:GetRect()
+    if api.emptyBarFill and self.fillOwner and self.fillOwner:GetValue()==0 then return end
     if self==UIParent then return 0,0,self.w,self.h end
     if self.all then return self.all:GetRect() end
     local qs=self:GetEffectiveScale()
@@ -162,7 +163,12 @@ end
 function frames:CreateMaskTexture() return new("MaskTexture",self) end
 function frames:CreateFontString() return new("FontString",self) end
 function frames:SetStatusBarTexture(atlas)
-    if type(atlas)=="table" then self.fill=atlas self.fill:SetAllPoints(self) return true end
+    if type(atlas)=="table" then
+        self.fill=atlas
+        self.fill.fillOwner=self
+        self.fill:SetAllPoints(self)
+        return true
+    end
     self.fill=self:CreateTexture()
     self.fill:SetAllPoints(self)
     self.fill:SetAtlas(atlas)

@@ -81,6 +81,35 @@ for _,item in ipairs(S.items) do
         near(n.bar2Slot1Rim:GetWidth(),51)
         assert(not n.bar2Frame and not n.bar3Frame and n.mainSlot2Divider)
         near((G.rect(n.leftGryphon).right-main.left)/unit,30)
+        near((G.rect(n.leftGryphon).bottom-main.bottom)/unit,20)
+        near((G.rect(n.rightGryphon).bottom-G.rect(n.backpackRim).bottom)/unit,20)
+        -- Native art may sit at a different height on each side of the dock.
+        local originalCaps=MainActionBar.EndCaps
+        local originalBackpack=MainMenuBarBackpackButton
+        local function nativeCap(button,y)
+            local cap=CreateFrame("Frame",nil,UIParent)
+            cap:SetSize(154,95)
+            cap:SetPoint("BOTTOM",button,"BOTTOM",0,y+3)
+            cap.Texture=cap:CreateTexture()
+            cap.Texture:SetSize(154,95)
+            cap.Texture:SetPoint("BOTTOM",cap,"BOTTOM",0,-3)
+            return cap
+        end
+        ActionButton1=CreateFrame("Button",nil,UIParent)
+        ActionButton1.action=1
+        ActionButton1:SetSize(45,45)
+        ActionButton1:SetPoint("CENTER",UIParent,"CENTER")
+        MainMenuBarBackpackButton=CreateFrame("Button",nil,UIParent)
+        MainMenuBarBackpackButton:SetSize(45,45)
+        MainMenuBarBackpackButton:SetPoint("CENTER",UIParent,"CENTER",400,12)
+        MainActionBar.EndCaps={LeftEndCap=nativeCap(ActionButton1,-24),
+            RightEndCap=nativeCap(MainMenuBarBackpackButton,-28)}
+        S.buildActionBar(testScene)
+        n=testScene.nodes
+        near((G.rect(n.leftGryphon).bottom-G.rect(n.mainSlot1).bottom)/unit,24)
+        near((G.rect(n.rightGryphon).bottom-G.rect(n.backpackRim).bottom)/unit,28)
+        MainActionBar.EndCaps=originalCaps
+        MainMenuBarBackpackButton=originalBackpack
         near(n.xpFrame:GetWidth(),1192)
         near(n.xpFrame:GetHeight(),17)
         near((G.rect(n.microProfession).left-G.rect(n.microCharacter).left)/unit,27)
@@ -100,6 +129,28 @@ for _,item in ipairs(S.items) do
         local render=v.capture or item.build
         render(s,v)
         if v.id=="native" then
+            if item.id=="player" then
+                -- A drained power bar can keep its frame bounds while the engine has no fill rectangle.
+                local mana=native.nodes.mana
+                local value=mana:GetValue()
+                mana:SetValue(0)
+                api.emptyBarFill=true
+                render(s,v)
+                s:center()
+                local p=S.profile(s,canvas)
+                local clonedBar
+                for i,region in ipairs(p.regions) do
+                    if region.role=="statusbar" and region.resource==mana:GetStatusBarTexture():GetAtlas() then
+                        clonedBar=s.parts[i].obj
+                        near(region.localUI.right-region.localUI.left,124)
+                        near(region.localUI.bottom-region.localUI.top,10)
+                    end
+                end
+                assert(clonedBar and clonedBar:GetValue()==0 and not G.rect(clonedBar:GetStatusBarTexture()))
+                mana:SetValue(value)
+                api.emptyBarFill=nil
+                render(s,v)
+            end
             local poolSize=#api.objects
             render(s,v)
             assert(poolSize==#api.objects,"Wiederholte Aufnahme muss private Widgets wiederverwenden")
