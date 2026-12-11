@@ -6,7 +6,7 @@
 | Atlanten, Ressourcen, Templates, APIs und Interface-Nr. | 1.60.1.71139 · Interface 16001 | [Ketho, bac2728](https://github.com/Ketho/BlizzardInterfaceResources/tree/bac27281b3eefc8d1cce526c96ad63a2039d41ad) |
 | Vergleich der verwendeten UI-Quellen auf forever | 1.60.1.71346 | [Gethe, 733304d](https://github.com/Gethe/wow-ui-source/tree/733304ddcbc8d5253be566457fd2e95f59985d76) |
 
-Die Modul-TOCs im Forever-Zweig laden in Camelot (Projekt-ID 18) teils gemeinsam genutzte Familien-Dateien aus Verzeichnissen namens `Mainline`, teils eigene Überschreibungen aus `Camelot`. Maßgeblich sind die Ladedirektiven in diesem Zweig. Zwischen den beiden aufgeführten Gethe-Commits blieben die für die Karten verwendeten XML- und Lua-Dateien identisch. Für 71346 liegt hier kein eigener Atlas-Dump vor. Das Addon prüft Build, Interface, Projekt, referenzierte Vorlagen und Atlanten im laufenden Client. Ein Client mit anderem Build erhält den Status „Nicht verfügbar“.
+Die Modul-TOCs im Forever-Zweig laden in Camelot (Projekt-ID 18) teils gemeinsam genutzte Familien-Dateien aus Verzeichnissen namens `Mainline`, teils eigene Überschreibungen aus `Camelot`. Maßgeblich sind die Ladedirektiven in diesem Zweig. Zwischen den beiden aufgeführten Gethe-Commits blieben die für die Karten verwendeten XML- und Lua-Dateien identisch. Für 71346 liegt hier kein eigener Atlas-Dump vor. Das Addon prüft Projekt (18), Interface (16001), referenzierte Vorlagen und Atlanten im laufenden Client. Ein anderer Client oder eine abweichende Interface-Nummer erhält den Status „Nicht verfügbar“; ein unbekannter Build innerhalb von Forever 1.60.1 bleibt nutzbar und wird im Hinweis sowie im JSON-Export als unbestätigter Build markiert.
 
 ## Zuordnung
 

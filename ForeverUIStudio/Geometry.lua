@@ -12,6 +12,7 @@ end
 
 -- Common unscaled root space, with Y pointing down. Textures may have their own scale.
 function G.rect(region)
+    if not region then return nil end
     local x,y,w,h = region:GetRect()
     local s = region:GetEffectiveScale()
     if not (G.number(x) and G.number(y) and G.number(w) and G.number(h) and G.number(s))

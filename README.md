@@ -5,11 +5,29 @@ Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt iso
 ## Installation und Bedienung
 
 1. Kopiere den Ordner `ForeverUIStudio` aus dem Paket in `Interface/AddOns` der Forever-Installation. Die Datei muss direkt unter `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` liegen.
-2. Aktiviere **Forever UI Studio** in der Addon-Liste und öffne das Studio im Spiel mit `/foreverui`. Erneutes Eingeben oder Escape schließt das Fenster.
-3. Wähle links ein Element und über **Variante** den gewünschten Zustand. Die Suche filtert die Elementnamen. Der Regler skaliert das Element gleichmäßig von 50 bis 200 %. Bei 100 % gelten die lokalen UI-Maße der Vorlage. Die globale UI-Skala steht daneben.
-4. Wähle eine Hintergrundfarbe oder gib einen sechsstelligen RGB-Hexwert ein und drücke Enter. **Pixelmessung anzeigen** schaltet die Messebene. Über die Schaltfläche **Gesamtes Element** kannst du einzelne Teilregionen auswählen. **Anker** wählt einen der neun Boxpunkte. Das Studio zeigt dessen Koordinaten unten an. Bei langen Balken zeigt ein Hinweis, wenn die Vorschaufläche das Element abschneidet.
-5. **Screenshot** startet einen Countdown von drei Sekunden. Nach dem Ausblenden der Bedienung und Messhilfen löst das Studio die native Aufnahme aus. Es kehrt nach der Erfolgsmeldung zurück. Bleibt die saubere Ansicht stehen, verwende die im Client belegte Screenshot-Taste (üblicherweise Druck). Klick oder `/foreverui` beendet die Ansicht auch manuell.
-6. **JSON kopieren** öffnet den Export der aktuellen Variante. Kopiere die Auswahl mit Strg+C. **Neu vermessen** liest das Layout erneut ein.
+2. Aktiviere **Forever UI Studio** in der Addon-Liste und öffne das Studio im Spiel mit `/foreverui` (direkt auf einen Frame mit `/foreverui inspect <FrameName>` oder direkt im Baukasten mit `/foreverui design`). Erneutes Eingeben oder Escape schließt das Fenster.
+3. Über den Modus-Umschalter oben links wechselst du jederzeit zwischen **Inspektor** und **Design-Modus**:
+   - **Inspektor** (5 Arbeitsabschnitte):
+     - **1 · Quelle & Element:** Suche, Kartenliste, **Variante** sowie **Freier Frame** (Eingabefeld für beliebige globale/verschachtelte Framenamen, **Vorlagen**-Schnellauswahl z. B. für `PlayerCastingBarFrame`/`BuffFrame` und **Picken** zur Auswahl unter dem Mauszeiger).
+     - **2 · Ansicht & Hintergrund:** Gleichmäßige Skalierung (50–200 %) mit Schnell-Buttons sowie Hintergrundfarbe (RGB-Hex oder Kontrast-Presets).
+     - **3 · Vermessung & Abgleich:** **Pixelmessung** ein-/ausschalten, **Soll/Ist**-Abgleich zwischen fester Referenz und live erfasstem nativen Frame (inkl. gestrichelter Vergleichskontur und Delta-Ausgabe), **Teilregion** (alternativ direkt per Hover & Klick im Canvas wählbar), **Anker** (9 Boxpunkte) und **Neu vermessen**.
+     - **4 · Aufnahme:** **Screenshot** (3 s Countdown, saubere Einzelaufnahme) sowie **Alpha-Paar S/W** (nimmt nacheinander identisch positionierte Aufnahmen auf `#000000` und `#FFFFFF` auf und stellt den Hintergrund anschließend wieder her). Bleibt eine Einzelaufnahme stehen, nutze die im Client belegte Screenshot-Taste (üblicherweise Druck); Klick oder `/foreverui` kehrt zurück.
+     - **5 · Export & Speicher:** **JSON kopieren** öffnet die schreibgeschützte Exportansicht (Strg+C). **In DB speichern** sichert das Profil in `ForeverUIStudioDB` (`SavedVariables`), **Alle Varianten exportieren** vermisst und speichert alle verfügbaren Varianten in einem Durchgang. Studio-Einstellungen bleiben über `/reload` erhalten.
+   - **Design-Modus** (UI-Baukasten mit 5 Abschnitten):
+     - **1 · Bausteine:** Beliebige UI-Elemente oder einzelne **Sub-Elemente** (z. B. `health`, `mana`, `portrait`, `elite`, `compass`, `slot1`, inkl. zugehöriger Masken) auf der Bühne platzieren oder direkt per **Sub-Element auskoppeln** aus einem bestehenden Element herauslösen.
+     - **2 · Verbindung (Anker-Graph):** Jedes Element oder Sub-Element lässt sich über beliebige Ankerpunkte (`TOPLEFT`..`BOTTOMRIGHT`) und X/Y-Offsets mit dem Canvas, mit einem anderen Element oder direkt mit einem **Sub-Element eines anderen Elements** (z. B. `player_1.health`) verbinden – mit automatischer Zyklusprüfung, visuellen Verbindungslinien und Drag-&-Drop im Canvas.
+     - **3 · Transform & Ebenen:** Skalierung, Deckkraft, Z-Reihenfolge (`Vor`/`Zurück`), Duplizieren, Löschen, optionales Raster-Snap (`4`/`8`/`16 UI`) und Linien-/Gitter-Toggle.
+     - **4 · Bühne & Aufnahme:** Hintergrundfarben und sauberer Screenshot der zusammengestellten UI.
+     - **5 · Layout-Speicher & Export:** Layouts unter eigenem Namen in `ForeverUIStudioDB.designs` sichern/laden, als vollständiges **Design JSON** (inkl. berechneter `localUI`/`normalized`/`pixelRange`-Geometrie) oder ausführbaren **Lua-Code** exportieren und fremde Layouts per **JSON importieren** laden.
+
+## Offline-Werkzeuge
+
+- **SavedVariables extrahieren:** `python3 tools/extract_savedvariables.py <Pfad/zu/ForeverUIStudio.lua> --out profiles.json --split-dir out/ --designs-dir designs/` exportiert gespeicherte Profile als JSON sowie Design-Layouts als `.json` und `.lua`.
+- **Alpha-Kontur berechnen:** `python3 tools/alpha_contour.py --black schwarz.png --white weiss.png --profile profil.json --out profil_verifiziert.json` berechnet aus einem verlustfreien Schwarz/Weiß-Paar (PNG, TGA oder BMP) per Difference-Matting die exakten sichtbaren Pixelgrenzen (`alphaContour.visiblePixelRange` und `insetPx`).
+
+## AddonGazette
+
+Forever UI Studio unterstützt optional **[AddonGazette](https://github.com/simonjacknine/addongazette)** (API v1, `## X-AddonGazette: 1`). Ist AddonGazette installiert, erscheinen die Versionshinweise von Forever UI Studio automatisch im Katalog (`/gazette`) sowie – bei Abo – in den **Daily News** (auf Deutsch und Englisch, unabhängig von der Ladereihenfolge). Ohne AddonGazette läuft das Studio ohne Einschränkungen eigenständig weiter.
 
 ## Karten
 
@@ -46,7 +64,16 @@ Die Umrechnung nutzt die physische Client-Auflösung, Forevers 768 Basis-Einheit
 
 Die [Quellen- und Build-Liste](SOURCES.md) dokumentiert die Adapter und den Stand der Abnahme. [Beispiel-JSON für alle Varianten](examples/profiles.json) zeigt das Exportformat mit ausdrücklich gekennzeichneten simulierten Layouts. Für Maße aus deiner eigenen Sitzung verwende den Export im Spiel.
 
-Aus dem Repository-Stamm führt `texlua tests/run.lua` die automatisierten Prüfungen aus. Mit `texlua tests/run.lua --examples` lassen sich die Beispiele neu erzeugen.
+## Offline-Lua-Testsuite
+
+Die vollständige Offline-Prüfung (TOC-/XML-Validierung, `luac5.1`-Syntaxprüfung, Lua-5.1-Unit- & Integrationstests sowie Python-Tool-Tests) läuft lokal ohne WoW-Client:
+
+- **Lua 5.1 installieren:**
+  - Debian/Ubuntu: `sudo apt-get update && sudo apt-get install -y lua5.1`
+  - macOS (Homebrew): `brew install lua@5.1`
+  - Windows (Scoop): `scoop install lua51`
+- **Komplette Testsuite starten:** `python3 tools/run_tests.py` (mit `--examples` werden zusätzlich die Beispielprofile in `examples/profiles.json` neu erzeugt).
+- **Direkte Lua-Aufrufe:** `lua5.1 tests/unit.lua` und `lua5.1 tests/run.lua` (auch mit `luajit` oder `texlua` lauffähig).
 
 ## Releases
 

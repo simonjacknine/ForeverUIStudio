@@ -44,9 +44,14 @@ end
 function Scene:font(id,font,text,w,h,justify,...)
     local f=self.root:CreateFontString(nil,"OVERLAY",font)
     assert(f:GetFont(),"Font fehlt: "..font)
-    f:SetText(text)
     f:SetJustifyH(justify)
-    f:SetSize(w or f:GetStringWidth(),h or f:GetStringHeight())
+    if w then f:SetWidth(w) end
+    f:SetText(text)
+    if h then
+        f:SetHeight(h)
+    elseif w then
+        f:SetHeight(math.ceil(f:GetStringHeight()))
+    end
     self.resources[font]={type="font"}
     return self:place(id,f,font,"font",...)
 end
@@ -85,6 +90,7 @@ function Scene:bounds()
 end
 
 function Scene:center()
+    if self.onScale then self:onScale() end
     local r=self:bounds()
     local native=assert(G.rect(self.root))
     local s=self.root:GetEffectiveScale()
