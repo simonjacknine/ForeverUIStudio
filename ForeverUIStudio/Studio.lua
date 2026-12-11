@@ -6,6 +6,7 @@ local state={mode="inspect",item=1,variant=1,region=0,anchor=1,scale=1,measure=t
 local customSpec=nil -- {item=..., variant=...} when inspecting an arbitrary native frame
 local window,canvas,controls,overlay,scene,profile,message,exportPanel,pickerOverlay
 local designStage,designUI,designDrag,designStatus
+local inspectDrag
 local inspectPanel,designPanel,sideScroll,inspectModeBtn,designModeBtn
 local entries,cache,availability={},{},{}
 local variantButton,regionButton,anchorButton,measureButton,compareButton,scaleLabel,readout,search,hex,shot,alphaShot,customInput,saveButton,statusNotice
@@ -146,6 +147,10 @@ local function cursorRootPos()
     return cx,-cy
 end
 
+local function stopCanvasDrag()
+    designDrag,inspectDrag=nil,nil
+end
+
 local function updateHover(rx,ry)
     if state.mode=="design" then
         if designDrag and designStage then
@@ -173,6 +178,22 @@ local function updateHover(rx,ry)
     end
     if not rx then rx,ry=cursorRootPos() end
     if not rx then return end
+    if inspectDrag or IsShiftKeyDown() then
+        if hoverRegionIndex then
+            hoverRegionIndex=nil
+            overlay:clearHover()
+        end
+        if inspectDrag then
+            local scale=canvas:GetEffectiveScale()
+            local dx=inspectDrag.dx+(rx-inspectDrag.x)/scale
+            local dy=inspectDrag.dy+(inspectDrag.y-ry)/scale
+            if dx~=(scene.offsetX or 0) or dy~=(scene.offsetY or 0) then
+                scene.offsetX,scene.offsetY=dx,dy
+                refresh()
+            end
+        end
+        return
+    end
     local view=G.rect(canvas)
     if not view or rx<view.left or rx>view.right or ry<view.top or ry>view.bottom then
         if hoverRegionIndex~=nil then
@@ -208,17 +229,20 @@ local function handleCanvasClick(rx,ry)
         later()
         return
     end
+    local wholeOnly=IsShiftKeyDown()
     if state.mode=="design" and designStage then
+        if not designStage.root:IsVisible() then return end
         if not rx then rx,ry=cursorRootPos() end
         if not rx then return end
-        local hits=designStage:hitTest(rx,ry)
+        local hits=designStage:hitTest(rx,ry,wholeOnly)
         if #hits==0 then
             designDrag=nil
             return
         end
-        local sameSpot=lastClickHit.x and math.abs(lastClickHit.x-rx)<=2 and math.abs(lastClickHit.y-ry)<=2
+        local sameSpot=lastClickHit.wholeOnly==wholeOnly and lastClickHit.x
+            and math.abs(lastClickHit.x-rx)<=2 and math.abs(lastClickHit.y-ry)<=2
         local slot=sameSpot and ((lastClickHit.index % #hits)+1) or 1
-        lastClickHit={x=rx,y=ry,index=slot}
+        lastClickHit={x=rx,y=ry,index=slot,wholeOnly=wholeOnly}
         local pickedId=hits[slot]
         designStage:select(pickedId)
         local node=designStage.byId[pickedId]
@@ -237,6 +261,17 @@ local function handleCanvasClick(rx,ry)
     if not scene or not profile then return end
     if not rx then rx,ry=cursorRootPos() end
     if not rx then return end
+    if wholeOnly then
+        local bounds=scene:bounds()
+        if rx>=bounds.left and rx<=bounds.right and ry>=bounds.top and ry<=bounds.bottom then
+            inspectDrag={x=rx,y=ry,dx=scene.offsetX or 0,dy=scene.offsetY or 0}
+            hoverRegionIndex=nil
+            lastClickHit={x=nil,y=nil,index=0}
+            state.region=0
+            refresh()
+        end
+        return
+    end
     local hits=hitTestRegions(rx,ry)
     if #hits==0 then
         state.region=0
@@ -367,6 +402,7 @@ refresh=function()
 end
 
 selectCard=function(forceRetry)
+    stopCanvasDrag()
     capture=capture+1
     state.capturing=false
     if alphaState then
@@ -758,7 +794,7 @@ refreshDesign=function()
             sel.anchor.dx or 0,sel.anchor.dy or 0,
             math.floor((sel.scale or 1)*100+.5),math.floor((sel.alpha or 1)*100+.5))
     else
-        summary=("Design-Modus · %d Bausteine · Ziehen im Canvas verschiebt, Klick wählt"):format(#designStage.nodes)
+        summary=("Design-Modus · %d Bausteine"):format(#designStage.nodes)
     end
     if designStatus then summary=summary.."\n"..designStatus end
     readout:SetText(summary)
@@ -1220,8 +1256,6 @@ local function buildInspectPanel(parentScroll,colW)
         if scene and not (scene.variant.id=="native" or scene.variant.isNative) then later() else selectCard(true) end
     end)
     y=y+26
-    at(label(panel,"Tipp: Hover/Klick im Canvas wählt direkt","GameFontHighlightSmall"),0,y)
-    y=y+18
 
     -- Section 4: Aufnahme
     section("4 · Aufnahme")
@@ -1289,15 +1323,19 @@ function S.open()
     canvas:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",0,76)
     canvas:SetClipsChildren(true)
     canvas:EnableMouse(true)
-    canvas:SetScript("OnMouseDown",function() handleCanvasClick() end)
-    canvas:SetScript("OnMouseUp",function() designDrag=nil end)
+    canvas:SetScript("OnMouseDown",function(_,buttonName)
+        if buttonName=="LeftButton" or state.capturing then handleCanvasClick() end
+    end)
+    canvas:SetScript("OnMouseUp",function(_,buttonName)
+        if buttonName=="LeftButton" then stopCanvasDrag() end
+    end)
     canvas:SetScript("OnEnter",function(c)
         c:SetScript("OnUpdate",function() updateHover() end)
         updateHover()
     end)
     canvas:SetScript("OnLeave",function(c)
         c:SetScript("OnUpdate",nil)
-        designDrag=nil
+        stopCanvasDrag()
         hoverRegionIndex=nil
         if overlay then overlay:clearHover() end
     end)
@@ -1314,6 +1352,10 @@ function S.open()
     controls=CreateFrame("Frame",nil,window)
     controls:SetAllPoints()
     controls:SetFrameLevel(canvas:GetFrameLevel()+20)
+    local hotkeys=label(controls,"","GameFontHighlightSmall")
+    hotkeys:SetPoint("TOPRIGHT",controls,"TOPRIGHT",-14,-12)
+    hotkeys:SetJustifyH("RIGHT")
+    hotkeys:SetAlpha(.7)
 
     local sideWidth=284
     local side=CreateFrame("Frame",nil,controls)
@@ -1347,7 +1389,10 @@ function S.open()
 
     setMode=function(mode)
         state.mode=(mode=="design") and "design" or "inspect"
-        designDrag=nil
+        stopCanvasDrag()
+        local click=state.mode=="design" and "Klick · Baustein wählen\nZiehen · Baustein verschieben"
+            or "Klick · Teilregion wählen"
+        hotkeys:SetText("Umschalt + Ziehen · Gesamtes Element verschieben\n"..click.."\nEsc · Studio schließen")
         exportPanel:Hide()
         inspectModeBtn:SetText((state.mode=="inspect" and "✓ " or "").."Inspektor")
         designModeBtn:SetText((state.mode=="design" and "✓ " or "").."Design-Modus")
@@ -1402,7 +1447,7 @@ function S.open()
     window:SetScript("OnSizeChanged",fit)
     canvas:SetScript("OnSizeChanged",later)
     window:SetScript("OnShow",function() fit() setMode(state.mode) end)
-    window:SetScript("OnHide",function() state.capturing=false designDrag=nil restore() end)
+    window:SetScript("OnHide",function() state.capturing=false stopCanvasDrag() restore() end)
     window:SetScript("OnMouseDown",function()
         if state.capturing and not controls:IsShown() then state.capturing=false restore() end
     end)
@@ -1440,7 +1485,7 @@ function S.open()
             end
         elseif event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then
             state.capturing=false
-            designDrag=nil
+            stopCanvasDrag()
             restore()
             if state.mode=="design" then
                 refreshDesign()

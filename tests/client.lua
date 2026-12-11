@@ -331,6 +331,7 @@ WorldFrame=new("Frame")
 api.cursor={0,0}
 api.mouseFoci={}
 function GetCursorPosition() return api.cursor[1],api.cursor[2] end
+function IsShiftKeyDown() return api.shift or false end
 function GetMouseFoci() return api.mouseFoci end
 function date() return "2026-12-11T12:00:00Z" end
 function api.screenLayout(global)
