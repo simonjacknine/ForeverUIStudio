@@ -261,6 +261,25 @@ local px,py=(pr.left+pr.right)/2,(pr.top+pr.bottom)/2
 previewCanvas.inspectHover(px,py)
 previewCanvas.inspectClick(px,py)
 assert(api.findButton("portrait"),"Klick auf Canvas muss Teilregion direkt auswählen")
+local function shiftDrag(x,y,dx,dy)
+    api.cursor={x,-y}
+    previewCanvas.scripts.OnMouseDown(previewCanvas,"LeftButton")
+    previewCanvas.inspectHover(x+dx,y+dy)
+    previewCanvas.scripts.OnMouseUp(previewCanvas,"LeftButton")
+end
+api.shift=true
+shiftDrag(px,py,19,-13)
+local movedPortrait=G.rect(portraitObj)
+near(movedPortrait.left,pr.left+19)
+near(movedPortrait.top,pr.top-13)
+assert(api.findButton("Gesamtes Element"),"Umschalt-Ziehen muss die Gesamtansicht wählen")
+shiftDrag(px+19,py-13,-19,13)
+api.shift=false
+local hotkeys
+for _,obj in ipairs(api.objects) do
+    if obj.kind=="FontString" and obj:GetText():find("Umschalt",1,true) then hotkeys=obj break end
+end
+assert(hotkeys and hotkeys:IsVisible() and hotkeys:GetAlpha()<1)
 local cr=G.rect(previewCanvas)
 previewCanvas.inspectClick(cr.left+2,cr.top+2)
 assert(api.findButton("Gesamtes Element"),"Klick auf freien Hintergrund setzt auf Gesamtes Element zurück")
@@ -285,6 +304,7 @@ assert(exportFrame:GetFrameLevel()>chrome:GetFrameLevel(),"Export-Panel muss üb
 local shots,shotBgs=0,{}
 function Screenshot()
     assert(not chrome:IsShown() and not ruler:IsShown())
+    assert(not hotkeys:IsVisible())
     center(before,G.rect(border))
     shots=shots+1
     shotBgs[shots]={win.back.color[1],win.back.color[2],win.back.color[3]}
@@ -385,6 +405,16 @@ pickedSub.click()
 assert(#previewCanvas.designStage.nodes==2,"Ausgekoppeltes Sub-Element muss als eigener Baustein erscheinen")
 local detachedNode=previewCanvas.designStage.nodes[2]
 assert(detachedNode.source.subElement=="health" and detachedNode.anchor.targetNode==firstNode.id)
+local whole=G.rect(firstNode.frame)
+local detached=G.rect(detachedNode.frame)
+local x,y=(detached.left+detached.right)/2,(detached.top+detached.bottom)/2
+assert(x>=whole.left and x<=whole.right and y>=whole.top and y<=whole.bottom)
+api.shift=true
+shiftDrag(x,y,15,0)
+api.shift=false
+assert(previewCanvas.designStage.selectedId==firstNode.id)
+near(G.rect(firstNode.frame).left,whole.left+15)
+near(G.rect(detachedNode.frame).left,detached.left+15)
 
 -- Add another standalone sub-element (target elite dragon) and connect it directly to firstNode.portrait!
 local eliteNode=previewCanvas.designStage:addNode({itemId="target",variantId="elite",subElement="elite"})
@@ -397,7 +427,7 @@ local er=G.rect(eliteNode.frame)
 previewCanvas.inspectClick((er.left+er.right)/2,(er.top+er.bottom)/2)
 assert(previewCanvas.designStage.selectedId==eliteNode.id)
 previewCanvas.inspectHover((er.left+er.right)/2+17,(er.top+er.bottom)/2)
-previewCanvas.scripts.OnMouseUp(previewCanvas)
+previewCanvas.scripts.OnMouseUp(previewCanvas,"LeftButton")
 assert((eliteNode.anchor.dx % 8)==0,"Raster-Snap muss beim Ziehen auf 8-UI-Schritte einrasten")
 
 -- Export Design JSON, Export Lua code, Save to SavedVariables, clear & re-import JSON.

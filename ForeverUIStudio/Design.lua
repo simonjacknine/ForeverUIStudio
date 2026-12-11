@@ -535,11 +535,11 @@ function Stage:clear()
     self.selectedId = nil
 end
 
-function Stage:hitTest(rx, ry)
+function Stage:hitTest(rx, ry, wholeOnly)
     local hits = {}
     for i = #self.nodes, 1, -1 do
         local node = self.nodes[i]
-        if node.visible ~= false and node.frame then
+        if node.visible ~= false and node.frame and (not wholeOnly or not node.source.subElement) then
             local r = G.rect(node.frame)
             if r and rx >= r.left and rx <= r.right and ry >= r.top and ry <= r.bottom then
                 hits[#hits + 1] = node.id

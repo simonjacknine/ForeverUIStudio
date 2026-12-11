@@ -20,6 +20,8 @@ Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt iso
      - **4 · Bühne & Aufnahme:** Hintergrundfarben und sauberer Screenshot der zusammengestellten UI.
      - **5 · Layout-Speicher & Export:** Layouts unter eigenem Namen in `ForeverUIStudioDB.designs` sichern/laden, als vollständiges **Design JSON** (inkl. berechneter `localUI`/`normalized`/`pixelRange`-Geometrie) oder ausführbaren **Lua-Code** exportieren und fremde Layouts per **JSON importieren** laden.
 
+Die Hotkey-Liste oben rechts zeigt die Maussteuerung des aktiven Modus. Halte **Umschalt** beim Anfassen gedrückt und ziehe mit der linken Maustaste, um ein ganzes Element zu verschieben. Im Design-Modus werden ausgekoppelte Teilregionen bei diesem Griff übersprungen.
+
 ## Offline-Werkzeuge
 
 - **SavedVariables extrahieren:** `python3 tools/extract_savedvariables.py <Pfad/zu/ForeverUIStudio.lua> --out profiles.json --split-dir out/ --designs-dir designs/` exportiert gespeicherte Profile als JSON sowie Design-Layouts als `.json` und `.lua`.

@@ -92,10 +92,12 @@ end
 function Scene:center()
     if self.onScale then self:onScale() end
     local r=self:bounds()
-    local native=assert(G.rect(self.root))
-    local s=self.root:GetEffectiveScale()
-    self.root:ClearAllPoints()
-    self.root:SetPoint("CENTER",self.root:GetParent(),"CENTER",
-        (native.left+native.right-r.left-r.right)/(2*s),
-        (r.top+r.bottom-native.top-native.bottom)/(2*s))
+    local root=self.root
+    local native=assert(G.rect(root))
+    local s=root:GetEffectiveScale()
+    local scale=root:GetScale()
+    root:ClearAllPoints()
+    root:SetPoint("CENTER",root:GetParent(),"CENTER",
+        (native.left+native.right-r.left-r.right)/(2*s)+(self.offsetX or 0)/scale,
+        (r.top+r.bottom-native.top-native.bottom)/(2*s)+(self.offsetY or 0)/scale)
 end
