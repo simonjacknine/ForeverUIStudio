@@ -59,6 +59,27 @@ local releasesEn = {
     },
 }
 
+local function addStudioUpdate(releases, headline, lines)
+    releases[#releases + 1] = {
+        id = 2,
+        version = "0.2.0",
+        date = "2026-12-12",
+        headline = headline,
+        lines = lines,
+        markdown = "- " .. table.concat(lines, "\n- "),
+    }
+end
+addStudioUpdate(releasesDe, "Frame-Katalog und modulare Action Bars", {
+    "Durchsuche native Blizzard-Frames mit Quelldateien und öffne das Original direkt im Spiel.",
+    "Zeige mehrere Elemente gleichzeitig und stelle die Action Bar aus einzelnen Modulen zusammen.",
+    "Simuliere 1080p, 1440p und 4K. Der Inspektor, Design-Modus und JSON-Export bleiben verfügbar.",
+})
+addStudioUpdate(releasesEn, "Frame catalog and modular action bars", {
+    "Browse native Blizzard frames and their source files, and open the original in-game.",
+    "Preview multiple elements together and configure the action bar from individual modules.",
+    "Simulate 1080p, 1440p and 4K. The inspector, Design Mode and JSON export remain available.",
+})
+
 local releases = isGerman and releasesDe or releasesEn
 local installed = releases[#releases]
 

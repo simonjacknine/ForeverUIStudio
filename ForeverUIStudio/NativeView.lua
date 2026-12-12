@@ -124,8 +124,8 @@ local function capture(s)
     end
     local customObj=s.variant and s.variant.customFrameObj
     local customTarget=s.variant and s.variant.customTarget
-    local name=customTarget or roots[s.item.id]
-    local original=customObj or resolvePath(name)
+    local name=customTarget or roots[s.item.id] or s.item.native
+    local original=customObj or (s.item.catalog and S.resolveCatalogFrame(s.item,true)) or resolvePath(name)
     assert(original,"Originalframe fehlt: "..tostring(name))
     readObject(original)
     if not customTarget and not customObj and s.item.id=="xp" then
@@ -138,12 +138,14 @@ local function capture(s)
             name="SecondaryStatusTrackingBarContainer"
         end
     end
-    assert(original:IsVisible(),"Originalframe ist ausgeblendet: "..tostring(name))
+    local hidden=not public(original:IsVisible())
+    if hidden and not s.item.catalog then error("Originalframe ist ausgeblendet: "..tostring(name)) end
     local origin=assert(G.rect(original),"Native Framegeometrie nicht verfügbar")
     local unit=public(original:GetEffectiveScale())
     s.root:SetSize((origin.right-origin.left)/unit,(origin.bottom-origin.top)/unit)
     s.native=name
     s.sample={mode="Nativer sichtbarer Zustand bei der Erfassung",omissions={}}
+    if hidden then s.sample.mode="Nativer Layoutzustand eines ausgeblendeten Frames" end
     local omitted=s.sample.omissions
     local layers,levels={},{}
     local function issue(id,reason)
@@ -269,7 +271,7 @@ local function capture(s)
         elseif kind=="Texture" then
             copy=take("Texture",targetOwner)
             local success,result=pcall(function()
-                if id:match("%.PlayerPortrait$") or (s.item.id=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
+                if (s.item.id=="player" and id:match("%.PlayerPortrait$")) or (s.item.id=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
                     SetPortraitTexture(copy,s.item.id)
                     copy:SetVertexColor(values(o:GetVertexColor()))
                     local key="portrait:"..s.item.id
@@ -318,7 +320,7 @@ local function capture(s)
     end
     local function walk(frame,parent,id)
         readObject(frame)
-        if not public(frame:IsShown()) then return end
+        if frame~=original and not public(frame:IsShown()) then return end
         local alpha=public(frame:GetEffectiveAlpha())
         if alpha==0 then return end
         local kind=frame:GetObjectType()
@@ -373,7 +375,7 @@ local function capture(s)
         local function visit(child,n,isFrame)
             readObject(child)
             if not public(child:IsShown()) then return end
-            local location=public(child:GetSourceLocation()) or ""
+            local location=child.GetSourceLocation and public(child:GetSourceLocation()) or ""
             local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
             if addon and not addon:match("^Blizzard_") then return end
             local key=public(child:GetParentKey())
@@ -446,9 +448,9 @@ function S.customItem(frameName,frameObj)
     },variant
 end
 
+S.captureOriginal=capture
+
 local nativeSourceFiles={
-    actions={"Blizzard_ActionBar/Mainline/MainActionBar.xml","Blizzard_ActionBar/Shared/MainActionBar.lua",
-        "Blizzard_ActionBar/Camelot/MainMenuBarEndCaps.xml","Blizzard_ActionBar/Mainline/MainActionBarOverrides.lua"},
     quests={"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.lua"},
     minimap={"Blizzard_Minimap/Camelot/MinimapIndicatorFrameTemplate.xml"},
 }

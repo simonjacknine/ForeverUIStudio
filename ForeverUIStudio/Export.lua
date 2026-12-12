@@ -40,9 +40,16 @@ local function coordinates(r, ref, view, scale, factor)
         pixelRange=raw and G.cover(raw) or {status="Nicht verifiziert",reason="Pixelkalibrierung"}}
 end
 
-function S.profile(scene,canvas)
+function S.profile(scene,canvas,target)
     local view=assert(G.rect(canvas),"Vorschaufläche fehlt")
     local sw,sh,factor=G.screen()
+    local baseFactor=factor
+    local fitScale=1
+    if target then
+        baseFactor=target.height/768
+        fitScale=canvas:GetScale()
+        factor=baseFactor/fitScale
+    end
     local scale=scene.root:GetEffectiveScale()
     local ref,rects=scene:bounds()
     local version,build,_,interface=GetBuildInfo()
@@ -61,13 +68,17 @@ function S.profile(scene,canvas)
         widthUI=(ref.right-ref.left)/scale,heightUI=(ref.bottom-ref.top)/scale,
         previewSizeUI={width=canvas:GetWidth(),height=canvas:GetHeight()},
         previewOriginPx=originPx,
-        previewScale=scene.root:GetScale(),effectiveScale=scale,globalUIScale=UIParent:GetEffectiveScale(),
+        previewScale=scene.root:GetScale(),effectiveScale=scale/fitScale,globalUIScale=UIParent:GetEffectiveScale(),
         previewResolution=factor and G.cover(G.map(view,view,factor,factor)) or missing,
         screenResolution=(G.number(sw) and G.number(sh)) and {width=sw,height=sh} or missing,
-        baseUnitToPixels=factor or missing,reference=area(ref),nativeFrameBounds=area(assert(G.rect(scene.root))),
+        baseUnitToPixels=baseFactor or missing,reference=area(ref),nativeFrameBounds=area(assert(G.rect(scene.root))),
         regions={},anchors={},protection={},sample=scene.sample,
         coordinates="TOPLEFT; x/u rechts, y/v unten; dx=u*widthUI, dy=-v*heightUI; Pixelbereiche halboffen",
         protectionRule="Geometrische Reservierungsflächen für Skycoat, einschließlich transparenter Pixel"}
+    if target then
+        p.simulation={mode=target.label,width=target.width,height=target.height}
+        p.previewResolution={left=0,top=0,right=target.width,bottom=target.height,width=target.width,height=target.height}
+    end
     for _,key in ipairs(G.order) do
         local uv=G.points[key]
         p.anchors[key]={u=uv[1],v=uv[2],dx=uv[1]*p.widthUI,dy=-uv[2]*p.heightUI,

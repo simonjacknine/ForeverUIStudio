@@ -15,7 +15,7 @@ local function findNativeVariant(item)
     end
 end
 
-function S.compare(scene, profile, canvas)
+function S.compare(scene, profile, canvas, target)
     if not scene or not profile or not canvas then
         return S.unavailable("Kein aktives Profil für Soll/Ist-Abgleich")
     end
@@ -47,7 +47,7 @@ function S.compare(scene, profile, canvas)
     end
     local okProf, nativeProf = pcall(function()
         shadow:center()
-        return S.profile(shadow, canvas)
+        return S.profile(shadow, canvas, target)
     end)
     shadow.root:Hide()
     if not okProf then
