@@ -1,5 +1,12 @@
 local addonName, S = ...
 
+-- A missing API can mean that Gazette loads later. Only skip it if the
+-- client explicitly reports that the addon is absent or disabled.
+if _G.AddonGazette == nil and C_AddOns then
+    if C_AddOns.DoesAddOnExist and not C_AddOns.DoesAddOnExist("AddonGazette") then return end
+    if C_AddOns.GetAddOnEnableState and C_AddOns.GetAddOnEnableState("AddonGazette") == 0 then return end
+end
+
 local isGerman = (type(GetLocale) == "function" and GetLocale() == "deDE") or false
 
 local releasesDe = {
@@ -59,43 +66,52 @@ local releasesEn = {
     },
 }
 
-local function addStudioUpdate(releases, headline, lines, version)
+local releases = isGerman and releasesDe or releasesEn
+
+local function addStudioUpdate(id, version, headline, lines, changes)
     releases[#releases + 1] = {
-        id = #releases+1,
-        version = version or "0.2.0",
+        id = id,
+        version = version,
         date = "2026-12-12",
         headline = headline,
+        changes = changes,
         lines = lines,
         markdown = "- " .. table.concat(lines, "\n- "),
     }
 end
-addStudioUpdate(releasesDe, "Frame-Katalog und modulare Action Bars", {
+addStudioUpdate(2, "0.2.0", isGerman and "Frame-Katalog und modulare Action Bars"
+    or "Frame catalog and modular action bars", isGerman and {
     "Durchsuche native Blizzard-Frames mit Quelldateien und öffne das Original direkt im Spiel.",
     "Zeige mehrere Elemente gleichzeitig und stelle die Action Bar aus einzelnen Modulen zusammen.",
     "Simuliere 1080p, 1440p und 4K. Der Inspektor, Design-Modus und JSON-Export bleiben verfügbar.",
-})
-addStudioUpdate(releasesEn, "Frame catalog and modular action bars", {
+} or {
     "Browse native Blizzard frames and their source files, and open the original in-game.",
     "Preview multiple elements together and configure the action bar from individual modules.",
     "Simulate 1080p, 1440p and 4K. The inspector, Design Mode and JSON export remain available.",
 })
 
-addStudioUpdate(releasesDe, "Arbeitsfläche, Layout-Verlauf und neue Forever-Varianten", {
-    "F8 blendet die Studio-GUI aus. Esc oder der halbtransparente Button holt sie zurück.",
-    "58 Varianten, HUD-Filter, Solo-Ansicht und physische Messwerte für Alpha-Paare.",
-    "Neue Porträt- und Zielzustände, korrigierte Questanker und gestapelte Ruf- und XP-Leisten.",
-    "Der Designer erhält Masken und die Modulwahl. Der Katalog zeigt die letzte Erfassung an.",
-    "Strg+Z und Strg+Y, Gruppen, Komponenten und geschützter Layout-Import.",
-}, "1.0.0")
-addStudioUpdate(releasesEn, "Workspace, layout history and new Forever variants", {
-    "F8 hides the Studio UI. Esc or the translucent button brings it back.",
-    "58 variants, HUD filters, solo preview and screen coordinates for alpha pairs.",
-    "New portrait and target states, corrected quest anchors and stacked reputation and XP bars.",
-    "Design Mode preserves masks and action bar modules. The catalog shows the latest capture status.",
-    "Ctrl+Z and Ctrl+Y, groups, components and transactional layout import.",
-}, "1.0.0")
+-- Keep both translations and the legacy markdown/lines in sync. The queue
+-- is populated before we can know which formats the receiver supports.
+local function change(kind, de, en)
+    return {type = kind, text = isGerman and de or en}
+end
 
-local releases = isGerman and releasesDe or releasesEn
+local changes = {
+    change("new", "F8 blendet die Studio-GUI aus. Esc oder der halbtransparente Button holt sie zurück.",
+        "F8 hides the Studio UI. Esc or the translucent button brings it back."),
+    change("improved", "58 Varianten, HUD-Filter, Solo-Ansicht und physische Messwerte für Alpha-Paare.",
+        "58 variants, HUD filters, solo preview and screen coordinates for alpha pairs."),
+    change("improved", "Neue Porträt- und Zielzustände, korrigierte Questanker und gestapelte Ruf- und XP-Leisten.",
+        "New portrait and target states, corrected quest anchors and stacked reputation and XP bars."),
+    change("fixed", "Der Designer erhält Masken und die Modulwahl. Der Katalog zeigt die letzte Erfassung an.",
+        "Design Mode preserves masks and action bar modules. The catalog shows the latest capture status."),
+    change("new", "Strg+Z und Strg+Y, Gruppen, Komponenten und geschützter Layout-Import.",
+        "Ctrl+Z and Ctrl+Y, groups, components and transactional layout import."),
+}
+local lines = {}
+for i, entry in ipairs(changes) do lines[i] = entry.text end
+addStudioUpdate(3, "1.0.0", isGerman and "Arbeitsfläche, Layout-Verlauf und neue Forever-Varianten"
+    or "Workspace, layout history and new Forever variants", lines, changes)
 local installed = releases[#releases]
 
 local provider = {
@@ -105,6 +121,9 @@ local provider = {
     profile = {
         title = "Forever UI Studio",
         category = "interface",
+        author = "SimonJackNine",
+        locale = isGerman and "deDE" or "enUS",
+        refreshLocale = true,
         description = isGerman
             and "Isolierte UI-Referenzen, Pixelvermessung, Soll/Ist-Abgleich und Design-Modus für WoW Forever."
             or "Isolated UI references, pixel rulers, live HUD diffing, and Design Mode composer for WoW Forever.",
@@ -124,17 +143,26 @@ local provider = {
 local function register(targetName)
     local name = targetName or addonName or "ForeverUIStudio"
     local receiver = _G.AddonGazette
-    if type(receiver) == "table" and receiver.apiVersion == 1
-        and type(receiver.Register) == "function" then
+    if receiver ~= nil then
+        if type(receiver) ~= "table" or receiver.apiVersion ~= 1 or type(receiver.Register) ~= "function" then
+            return false, "unsupported_api"
+        end
         return receiver.Register(name, provider)
     end
     local pending = _G.AddonGazettePendingV1
-    if type(pending) ~= "table" then
+    if pending == nil then
         pending = {}
         _G.AddonGazettePendingV1 = pending
     end
-    pending[#pending + 1] = { name, provider }
-    return true, "queued"
+    if type(pending) ~= "table" then return false, "invalid_queue" end
+    -- Gazette consumes positions 1–256, including queues with gaps.
+    for i = 1, 256 do
+        if pending[i] == nil then
+            pending[i] = { name, provider }
+            return true, "queued"
+        end
+    end
+    return false, "queue_full"
 end
 
 if type(S) == "table" then
@@ -145,4 +173,4 @@ if type(S) == "table" then
     }
 end
 
-register(addonName)
+return register(addonName)

@@ -318,7 +318,7 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
     assert(tocVersion, "TOC Version fehlt")
 
     local allowedCategories = {quests = true, combat = true, interface = true, utility = true, other = true}
-    local function verifyProvider(provider, label)
+    local function verifyProvider(provider, label, locale)
         assert(provider.schemaVersion == 1, label .. ": schemaVersion muss 1 sein")
         assert(type(provider.currentReleaseId) == "number" and provider.currentReleaseId >= 1 and provider.currentReleaseId == math.floor(provider.currentReleaseId))
         assert(provider.currentVersion == tocVersion, label .. ": currentVersion muss TOC-Version entsprechen")
@@ -326,6 +326,8 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
 
         local prof = provider.profile
         assert(type(prof) == "table")
+        assert(prof.author == "SimonJackNine" and prof.category == "interface")
+        assert(prof.locale == locale and prof.refreshLocale == true, label .. ": falsche Ausgabesprache")
         assert(type(prof.title) == "string" and #prof.title > 0 and #prof.title <= 96)
         assert(allowedCategories[prof.category], label .. ": ungültige Gazette-Kategorie")
         assert(type(prof.description) == "string" and #prof.description > 0 and #prof.description <= 240)
@@ -354,6 +356,23 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
             end
         end
         assert(foundInstalled, label .. ": installierte Release-ID fehlt im Batch")
+        assert(all[1].id == 1 and all[1].version == "0.1.0")
+        assert(all[2].id == 2 and all[2].version == "0.2.0")
+        assert(all[3].id == 3 and all[3].version == "1.0.0")
+        local typed = all[3]
+        assert(#typed.changes == #typed.lines)
+        local kinds = {}
+        for i, change in ipairs(typed.changes) do
+            assert(change.text == typed.lines[i] and typed.markdown:find(change.text, 1, true))
+            kinds[change.type] = true
+        end
+        assert(kinds.new and kinds.improved and kinds.fixed)
+        assert(typed.lines[1]:find(locale == "deDE" and "blendet" or "hides", 1, true))
+        for i, release in ipairs(all) do
+            local later = provider.getReleases(release.id)
+            assert(#later == #all-i)
+            for j, entry in ipairs(later) do assert(entry.id == all[i+j].id) end
+        end
         assert(#provider.getReleases(provider.currentReleaseId) == 0, label .. ": nach aktuellem Release darf nichts folgen")
     end
 
@@ -366,7 +385,7 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
     assert(loadfile("ForeverUIStudio/GazetteProvider.lua"))("ForeverUIStudio", nsDe)
     assert(type(_G.AddonGazettePendingV1) == "table" and #_G.AddonGazettePendingV1 == 1)
     assert(_G.AddonGazettePendingV1[1][1] == "ForeverUIStudio")
-    verifyProvider(_G.AddonGazettePendingV1[1][2], "deDE/queued")
+    verifyProvider(_G.AddonGazettePendingV1[1][2], "deDE/queued", "deDE")
 
     -- Load order B: AddonGazette loads before ForeverUIStudio -> calls AddonGazette.Register(addonName, provider)
     local registeredName, registeredProvider
@@ -381,11 +400,45 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
     local nsEn = {}
     assert(loadfile("ForeverUIStudio/GazetteProvider.lua"))("ForeverUIStudio", nsEn)
     assert(registeredName == "ForeverUIStudio" and registeredProvider)
-    verifyProvider(registeredProvider, "enUS/direct")
+    verifyProvider(registeredProvider, "enUS/direct", "enUS")
+    _G.GetLocale = function() return "frFR" end
+    registeredProvider = nil
+    assert(loadfile("ForeverUIStudio/GazetteProvider.lua"))("ForeverUIStudio", {})
+    verifyProvider(registeredProvider, "frFR/fallback", "enUS")
 
     _G.GetLocale = prevLocale
     _G.AddonGazette = nil
     _G.AddonGazettePendingV1 = nil
+end)
+
+test("Gazette stays optional and respects other queued providers", function()
+    local loadProvider = assert(loadfile("ForeverUIStudio/GazetteProvider.lua"))
+    local oldAddOns = C_AddOns
+    C_AddOns = {DoesAddOnExist = function(name) assert(name == "AddonGazette") return false end}
+    loadProvider("ForeverUIStudio", {})
+    assert(not AddonGazettePendingV1)
+    C_AddOns.DoesAddOnExist = function() return true end
+    C_AddOns.GetAddOnEnableState = function() return 0 end
+    loadProvider("ForeverUIStudio", {})
+    assert(not AddonGazettePendingV1)
+    C_AddOns.GetAddOnEnableState = function() return 2 end
+    AddonGazette = {apiVersion = 2, Register = function() error("Incompatible API") end}
+    local ok, reason = loadProvider("ForeverUIStudio", {})
+    assert(not ok and reason == "unsupported_api" and not AddonGazettePendingV1)
+    AddonGazette = nil
+    local other = {"Other", {}}
+    AddonGazettePendingV1 = {[1] = other, [256] = other}
+    ok, reason = loadProvider("ForeverUIStudio", {})
+    assert(ok and reason == "queued")
+    assert(AddonGazettePendingV1[1] == other and AddonGazettePendingV1[256] == other)
+    assert(AddonGazettePendingV1[2][1] == "ForeverUIStudio")
+    for i = 1, 256 do AddonGazettePendingV1[i] = other end
+    ok, reason = loadProvider("ForeverUIStudio", {})
+    assert(not ok and reason == "queue_full" and not AddonGazettePendingV1[257])
+    AddonGazettePendingV1 = "reserved"
+    ok, reason = loadProvider("ForeverUIStudio", {})
+    assert(not ok and reason == "invalid_queue" and AddonGazettePendingV1 == "reserved")
+    AddonGazettePendingV1, C_AddOns = nil, oldAddOns
 end)
 
 print(("OK: %d Offline-Unit-Tests (Geometry, Export/JSON, Storage, Compare, Design, AddonGazette)"):format(passed))
