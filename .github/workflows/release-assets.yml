@@ -22,12 +22,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Install Lua test runner
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends texlive-binaries
+      - name: Install Lua 5.1 test runner
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1
       - name: Run Lua and release tests
-        run: |
-          texlua tests/run.lua
-          python3 -m unittest discover -s tests
+        run: python3 tools/run_tests.py
       - name: Build and verify installable ZIP and checksum
         env:
           RELEASE_TAG: ${{ github.ref_name }}

@@ -1,9 +1,10 @@
 -- Minimal headless layout fixture. No renderer or game data is simulated.
-local api={screen={1920,1080}, timers={}, objects={}, build="71139"}
+local api={screen={1920,1080}, timers={}, objects={}, build="71139", interface=16001, pixelSnaps=0}
 local frames={}
 frames.__index=frames
+local unpackList=unpack or table.unpack
 local function new(kind,parent)
-    local f=setmetatable({kind=kind,parent=parent,anchors={},scripts={},shown=true,scale=1},frames)
+    local f=setmetatable({kind=kind,parent=parent,anchors={},scripts={},shown=true,scale=1,minVal=0,maxVal=100,value=100},frames)
     api.objects[#api.objects+1]=f
     return f
 end
@@ -12,71 +13,125 @@ local function anchorFraction(p)
     local y=p:find("BOTTOM") and 0 or p:find("TOP") and 1 or .5
     return x,y
 end
+local function updateBarFill(bar)
+    local fill=bar.fill
+    if not fill then return end
+    local span=(bar.maxVal or 100)-(bar.minVal or 0)
+    local frac=span>0 and math.max(0,math.min(1,((bar.value or 0)-(bar.minVal or 0))/span)) or 0
+    fill:ClearAllPoints()
+    if frac<=0 then
+        fill:SetPoint("TOPLEFT",bar,"TOPLEFT",0,0)
+        fill:SetSize(0,0)
+    elseif (bar.orientation or "HORIZONTAL")=="VERTICAL" then
+        fill:SetPoint("BOTTOMLEFT",bar,"BOTTOMLEFT",0,0)
+        fill:SetSize(bar.w or 0,(bar.h or 0)*frac)
+    else
+        fill:SetPoint("TOPLEFT",bar,"TOPLEFT",0,0)
+        fill:SetSize((bar.w or 0)*frac,bar.h or 0)
+    end
+end
 function frames:SetParent(p) self.parent=p end
 function frames:GetObjectType() return self.kind end
 function frames:GetParentKey() return self.key end
 function frames:GetName() return self.name end
 function frames:IsForbidden() return self.forbidden or false end
-function frames:GetSourceLocation() return "Interface/AddOns/Blizzard_UnitFrame/fixture.xml" end
+function frames:GetSourceLocation() return self.sourceLocation or "Interface/AddOns/Blizzard_UnitFrame/fixture.xml" end
 function frames:GetEffectiveAlpha() return self.alpha or 1 end
 function frames:GetAlpha() return self.alpha or 1 end
 function frames:SetAlpha(a) self.alpha=a end
 function frames:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
-function frames:GetFrameStrata() return "LOW" end
-function frames:DoesClipChildren() return false end
+function frames:GetFrameStrata() return self.strata or "LOW" end
+function frames:SetFrameStrata(s) self.strata=s end
+function frames:DoesClipChildren() return self.clips or false end
+function frames:SetClipsChildren(v) self.clips=v end
 function frames:IsDrawLayerEnabled() return true end
-function frames:IsIgnoringParentAlpha() return false end
-function frames:IsHighlightLocked() return false end
+function frames:IsIgnoringParentAlpha() return self.ignoreParentAlpha or false end
+function frames:IsHighlightLocked() return self.highlightLocked or false end
+function frames:GetButtonState() return self.buttonState or "NORMAL" end
+function frames:IsEnabled() return self.enabled~=false end
+function frames:GetPushedTexture() return self.pushed end
+function frames:GetDisabledTexture() return self.disabled end
 local function contents(self,framesOnly)
     local list={}
     for _,obj in ipairs(api.objects) do
         local isFrame=obj.kind~="Texture" and obj.kind~="MaskTexture" and obj.kind~="FontString"
         if obj.parent==self and framesOnly==isFrame then list[#list+1]=obj end
     end
-    return (unpack or table.unpack)(list)
+    return unpackList(list)
 end
 function frames:GetRegions() return contents(self,false) end
 function frames:GetChildren() return contents(self,true) end
-function frames:GetDrawLayer() return "ARTWORK",0 end
-function frames:GetTextureFileID() return self.file end
+function frames:SetDrawLayer(layer,sub) self.drawLayer=layer self.drawSub=sub or 0 end
+function frames:GetDrawLayer() return self.drawLayer or "ARTWORK",self.drawSub or 0 end
+function frames:GetTextureFileID() return type(self.file)=="number" and self.file or nil end
 function frames:GetTexture() return self.file end
-function frames:SetTexture(id) self.file=id end
-function frames:GetTexCoord() return 0,0,0,1,1,0,1,1 end
-function frames:GetBlendMode() return "BLEND" end
-function frames:GetTextureSliceMargins() return nil end
-function frames:GetTextureSliceMode() return nil end
-function frames:GetVertexOffset() return 0,0 end
-function frames:GetTextScale() return 1 end
-function frames:GetRotation() return 0 end
-function frames:GetDesaturation() return 0 end
-function frames:GetTexelSnappingBias() return 0 end
-function frames:GetHorizTile() return false end
-function frames:GetVertTile() return false end
-function frames:IsSnappingToPixelGrid() return false end
-function frames:GetVertexColor() return 1,1,1,1 end
+function frames:SetTexture(id) self.file=id self.atlas=nil end
+function frames:SetTexCoord(...) self.texCoord={...} end
+function frames:GetTexCoord() return unpackList(self.texCoord or {0,0,0,1,1,0,1,1}) end
+function frames:SetBlendMode(m) self.blendMode=m end
+function frames:GetBlendMode() return self.blendMode or "BLEND" end
+function frames:SetTextureSliceMargins(l,t,r,b) self.slice={l,t,r,b} self.sliced=true end
+function frames:GetTextureSliceMargins()
+    if self.slice then return unpackList(self.slice) end
+    return 0,0,0,0
+end
+function frames:ClearTextureSlice() self.slice=nil self.sliced=false end
+function frames:SetTextureSliceMode(m) self.sliceMode=m end
+function frames:GetTextureSliceMode() return self.sliceMode end
+function frames:SetVertexOffset(v,x,y) self.voff=self.voff or {} self.voff[v]={x,y} end
+function frames:GetVertexOffset(v)
+    local o=self.voff and self.voff[v]
+    return o and o[1] or 0, o and o[2] or 0
+end
+function frames:GetTextScale() return self.textScale or 1 end
+function frames:SetTextScale(s) self.textScale=s end
+function frames:SetRotation(r) self.rotation=r end
+function frames:GetRotation() return self.rotation or 0 end
+function frames:SetDesaturation(d) self.desaturation=d end
+function frames:GetDesaturation() return self.desaturation or 0 end
+function frames:SetTexelSnappingBias(b) self.snapBias=b end
+function frames:GetTexelSnappingBias() return self.snapBias or 0 end
+function frames:SetHorizTile(v) self.horizTile=v end
+function frames:GetHorizTile() return self.horizTile or false end
+function frames:SetVertTile(v) self.vertTile=v end
+function frames:GetVertTile() return self.vertTile or false end
+function frames:SetSnapToPixelGrid(v) self.snapGrid=v end
+function frames:IsSnappingToPixelGrid() return self.snapGrid or false end
+function frames:GetVertexColor() return unpackList(self.vertex or {1,1,1,1}) end
 function frames:GetNumMaskTextures() return self.masks and #self.masks or 0 end
 function frames:GetMaskTexture(i) return self.masks[i] end
 function frames:RemoveMaskTexture(mask)
-    for i,m in ipairs(self.masks) do if m==mask then table.remove(self.masks,i) return end end
+    for i,m in ipairs(self.masks or {}) do if m==mask then table.remove(self.masks,i) return end end
 end
 function frames:AddMaskTexture(mask)
     self.masks=self.masks or {}
     self.masks[#self.masks+1]=mask
 end
 function frames:SetFont() return true end
-function frames:GetJustifyH() return "CENTER" end
+function frames:GetJustifyH() return self.justifyH or "CENTER" end
+function frames:SetJustifyH(j) self.justifyH=j end
 function frames:GetJustifyV() return "MIDDLE" end
-function frames:GetTextColor() return 1,1,1,1 end
+function frames:GetTextColor() return unpackList(self.textColor or {1,1,1,1}) end
+function frames:SetTextColor(...) self.textColor={...} end
 function frames:GetShadowColor() return 0,0,0,1 end
 function frames:GetShadowOffset() return 0,0 end
 function frames:GetSpacing() return 0 end
 function frames:CanWordWrap() return true end
 function frames:CanNonSpaceWrap() return false end
 function frames:GetMaxLines() return 0 end
-function frames:GetOrientation() return "HORIZONTAL" end
-function frames:GetReverseFill() return false end
+function frames:SetOrientation(o) self.orientation=o if self.kind=="StatusBar" then updateBarFill(self) end end
+function frames:GetOrientation() return self.orientation or "HORIZONTAL" end
+function frames:SetReverseFill(v) self.reverseFill=v end
+function frames:GetReverseFill() return self.reverseFill or false end
 function frames:GetValue() return self.value end
-function frames:GetMinMaxValues() return 0,100 end
+function frames:SetMinMaxValues(lo,hi) self.minVal,self.maxVal=lo,hi if self.kind=="StatusBar" then updateBarFill(self) end end
+function frames:GetMinMaxValues() return self.minVal or 0,self.maxVal or 100 end
+function frames:SetMaskTexture(val)
+    assert(self.kind=="Minimap","SetMaskTexture erfordert Minimap")
+    assert(type(val)=="number" or (type(val)=="string" and not C_Texture.GetAtlasInfo(val)),
+        "Minimap:SetMaskTexture erwartet FileID/Pfad, keinen Atlasnamen: "..tostring(val))
+    self.maskFile=val
+end
 function frames:SetCollapsed(v)
     self.collapsed=v
     if self.MinimizeButton then
@@ -87,9 +142,10 @@ function frames:GetParent() return self.parent end
 function frames:GetScale() return self.scale end
 function frames:SetScale(s) self.scale=s end
 function frames:GetEffectiveScale() return self.scale*(self.parent and self.parent:GetEffectiveScale() or 1) end
-function frames:SetSize(w,h) self.w,self.h=w,h end
-function frames:SetWidth(w) self.w=w end
-function frames:SetHeight(h) self.h=h end
+function frames:SetSize(w,h) self.w,self.h=w,h if self.kind=="StatusBar" then updateBarFill(self) end end
+function frames:SetWidth(w) self.w=w if self.kind=="StatusBar" then updateBarFill(self) end end
+function frames:SetHeight(h) self.h=h if self.kind=="StatusBar" then updateBarFill(self) end end
+function frames:SetIgnoreParentAlpha(value) self.ignoreAlpha=value end
 function frames:SetPoint(p,rel,rp,x,y)
     if type(rel)=="number" then x,y,rel,rp=rel,rp,self.parent,p end
     self.anchors[p]={rel or self.parent,rp or p,x or 0,y or 0}
@@ -108,6 +164,7 @@ end
 function frames:ClearAllPoints() self.anchors={} self.all=nil end
 function frames:SetAllPoints(parent) self.all=parent or self.parent end
 function frames:GetRect()
+    if api.emptyBarFill and self.fillOwner and self.fillOwner:GetValue()==0 then return end
     if self==UIParent then return 0,0,self.w,self.h end
     if self.all then return self.all:GetRect() end
     local qs=self:GetEffectiveScale()
@@ -145,10 +202,18 @@ function frames:SetText(s)
     if self.kind=="FontString" and not self.w then self:SetSize(self:GetStringWidth(),12) end
 end
 function frames:GetText() return self.text or "" end
-function frames:SetColorTexture(...) self.color={...} end
+function frames:SetColorTexture(r,g,b,a)
+    a=a or 1
+    self.color={r,g,b,a}
+    self.atlas=nil
+    self.file=("Color-%02x%02x%02x%02x"):format(
+        math.floor((r or 0)*255+.5),math.floor((g or 0)*255+.5),
+        math.floor((b or 0)*255+.5),math.floor(a*255+.5))
+end
 function frames:SetVertexColor(...) self.vertex={...} end
-function frames:CreateTexture(name,layer,template)
+function frames:CreateTexture(name,layer,template,sub)
     local obj=new("Texture",self)
+    obj:SetDrawLayer(layer or "ARTWORK",sub or 0)
     if template=="PlayerLevelBackgroundCircleTemplate" or template=="LevelBackgroundCircleTemplate" then
         local info=C_Texture.GetAtlasInfo("UI-HUD-UnitFrame-SmallCircle")
         obj:SetAtlas("UI-HUD-UnitFrame-SmallCircle")
@@ -157,25 +222,39 @@ function frames:CreateTexture(name,layer,template)
     return obj
 end
 function frames:CreateMaskTexture() return new("MaskTexture",self) end
-function frames:CreateFontString() return new("FontString",self) end
+function frames:CreateFontString(name,layer)
+    local obj=new("FontString",self)
+    obj:SetDrawLayer(layer or "OVERLAY",0)
+    return obj
+end
 function frames:SetStatusBarTexture(atlas)
-    if type(atlas)=="table" then self.fill=atlas self.fill:SetAllPoints(self) return true end
+    if atlas==nil then self.fill=nil return true end
+    if type(atlas)=="table" then
+        self.fill=atlas
+        updateBarFill(self)
+        return true
+    end
     self.fill=self:CreateTexture()
-    self.fill:SetAllPoints(self)
     self.fill:SetAtlas(atlas)
+    updateBarFill(self)
     return true
 end
 function frames:GetStatusBarTexture() return self.fill end
 function frames:GetNormalTexture() return self.normal end
-function frames:SetValue(n) self.value=n if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,n) end end
-function frames:SetAtlas(atlas) assert(C_Texture.GetAtlasInfo(atlas),atlas) self.atlas=atlas end
+function frames:SetValue(n)
+    self.value=n
+    if self.kind=="StatusBar" then updateBarFill(self) end
+    if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,n) end
+end
+function frames:SetAtlas(atlas) assert(C_Texture.GetAtlasInfo(atlas),atlas) self.atlas=atlas self.file=nil end
 function frames:GetAtlas() return self.atlas end
-for _,k in ipairs({"SetTextScale","SetVertexOffset","ClearTextureSlice","SetTextureSliceMode","SetTextureSliceMargins","EnableMouseWheel","SetMaskTexture","SetRotation","SetTexCoord","SetBlendMode","SetDesaturation","SetHorizTile","SetVertTile",
-    "SetJustifyV","SetShadowColor","SetShadowOffset","SetSpacing","SetWordWrap","SetNonSpaceWrap","SetMaxLines",
-    "SetReverseFill","SetJustifyH","SetTextColor","EnableMouse","SetSnapToPixelGrid","SetTexelSnappingBias",
-    "SetMinMaxValues","SetClipsChildren","SetDrawLayer","SetFrameStrata","SetAutoFocus",
-    "SetMaxLetters","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetMultiLine","SetFontObject",
-    "SetScrollChild","RegisterEvent","SetFocus","ClearFocus","HighlightText"}) do frames[k]=function() end end
+function frames:UpdateScrollChildRect() self.scrollUpdated=(self.scrollUpdated or 0)+1 end
+function frames:SetVerticalScroll(v) self.verticalScroll=v end
+function frames:GetVerticalScroll() return self.verticalScroll or 0 end
+for _,k in ipairs({"EnableMouseWheel","SetJustifyV","SetShadowColor","SetShadowOffset","SetSpacing",
+    "SetWordWrap","SetNonSpaceWrap","SetMaxLines","EnableMouse","SetAutoFocus","SetMaxLetters",
+    "SetValueStep","SetObeyStepOnDrag","SetMultiLine","SetFontObject","SetScrollChild",
+    "RegisterEvent","SetFocus","ClearFocus","HighlightText"}) do frames[k]=function() end end
 local atlas=dofile("tests/atlases.lua")
 C_Texture={GetAtlasInfo=function(name)
     local a=atlas[name:lower()]
@@ -183,6 +262,21 @@ C_Texture={GetAtlasInfo=function(name)
     return {width=a[1],height=a[2],leftTexCoord=a[3],rightTexCoord=a[4],topTexCoord=a[5],bottomTexCoord=a[6],file=a[7]}
 end}
 C_XMLUtil={GetTemplateInfo=function() return {} end}
+MenuUtil={CreateContextMenu=function(owner,builder)
+    local menu={items={},scrollHeight=nil}
+    function menu:SetScrollMode(h) self.scrollHeight=h end
+    function menu:CreateButton(text,fn) self.items[#self.items+1]={text=text,click=fn} end
+    function menu:CreateRadio(text,isSelected,fn) self.items[#self.items+1]={text=text,selected=isSelected,click=fn} end
+    builder(owner,menu)
+    api.lastMenu=menu
+    return menu
+end}
+local partsXml=assert(io.open("ForeverUIStudio/Parts.xml")):read("*a")
+local function xmlTemplateHasAllPoints(templateName)
+    local block=partsXml:match('<Frame%s+name="'..templateName..'"(.-)</Frame>')
+    assert(block,"XML-Vorlage fehlt in Parts.xml: "..templateName)
+    return block:find('setAllPoints="true"',1,true)~=nil
+end
 function CreateFrame(kind,name,parent,template)
     if kind=="Minimap" and api.denyMap then error("Minimap is singleton") end
     local f=new(kind,parent)
@@ -200,9 +294,16 @@ function CreateFrame(kind,name,parent,template)
         f.BarDividerTexture:SetAtlas("ui-hud-experiencebar-divider")
         f.BarDividerTexture:SetAllPoints()
     elseif template=="ForeverUIStudioXPBackgroundTemplate" or template=="ForeverUIStudioXPBorderTemplate" then
+        local atlasName=template=="ForeverUIStudioXPBorderTemplate" and "UI-HUD-ExperienceBar-Frame" or "UI-HUD-ExperienceBar-Background"
         local t=f:CreateTexture()
-        t:SetAtlas(template=="ForeverUIStudioXPBorderTemplate" and "UI-HUD-ExperienceBar-Frame" or "UI-HUD-ExperienceBar-Background")
-        t:SetAllPoints()
+        t:SetAtlas(atlasName)
+        if xmlTemplateHasAllPoints(template) then
+            t:SetAllPoints()
+        else
+            local info=C_Texture.GetAtlasInfo(atlasName)
+            t:SetSize(info.width,info.height)
+            t:SetPoint("TOPLEFT",f,"TOPLEFT",0,0)
+        end
         f[template=="ForeverUIStudioXPBorderTemplate" and "BarFrameTexture" or "Background"]=t
     elseif template=="ObjectiveTrackerContainerHeaderTemplate" then
         f:SetSize(260,32)
@@ -229,13 +330,20 @@ function CreateFrame(kind,name,parent,template)
     return f
 end
 UIParent=new("Frame")
+WorldFrame=new("Frame")
+api.cursor={0,0}
+api.mouseFoci={}
+function GetCursorPosition() return api.cursor[1],api.cursor[2] end
+function IsShiftKeyDown() return api.shift or false end
+function GetMouseFoci() return api.mouseFoci end
+function date() return "2026-12-11T12:00:00Z" end
 function api.screenLayout(global)
     UIParent:SetScale(global)
     UIParent:SetSize(768*api.screen[1]/api.screen[2]/global,768/global)
 end
 api.screenLayout(1)
 function GetPhysicalScreenSize() return api.screen[1],api.screen[2] end
-function GetBuildInfo() return "1.60.1",api.build,"",16001 end
+function GetBuildInfo() return "1.60.1",api.build,"",api.interface end
 function SetPortraitTextureFromCreatureDisplayID(t,id) t.displayID=id end
 function InCombatLockdown() return api.combat end
 TRACKER_HEADER_QUESTS="Quests"
@@ -244,7 +352,10 @@ C_Spell={GetSpellTexture=function() return 132223 end}
 function SetPortraitTexture(t) t.displayID=892 end
 OBJECTIVE_TRACKER_COLOR={Normal={r=1,g=1,b=1},Header={r=1,g=.82,b=0}}
 QuestDifficultyColors={standard={r=1,g=1,b=0}}
-PixelUtil={SetPoint=function(r,p,rel,rp,x,y) r:SetPoint(p,rel,rp,x,y) end}
+PixelUtil={SetPoint=function(r,p,rel,rp,x,y)
+    api.pixelSnaps=api.pixelSnaps+1
+    r:SetPoint(p,rel,rp,x,y)
+end}
 WOW_PROJECT_ID=18
 SlashCmdList,UISpecialFrames={},{}
 C_Timer={After=function(t,fn) api.timers[#api.timers+1]=fn end}
@@ -256,7 +367,14 @@ function api.flush()
     end
 end
 function api.findButton(text)
-    for _,obj in ipairs(api.objects) do if obj.kind=="Button" and obj.text==text then return obj end end
+    local hidden
+    for _,obj in ipairs(api.objects) do
+        if obj.kind=="Button" and obj.text==text then
+            if obj:IsVisible() then return obj end
+            hidden=hidden or obj
+        end
+    end
+    if hidden then return hidden end
     error("Button fehlt: "..text)
 end
 function api.click(text)
