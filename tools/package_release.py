@@ -1,9 +1,18 @@
 """Build the installable Forever UI Studio ZIP from a version-matched checkout."""
 import hashlib
+import json
 from pathlib import Path, PurePosixPath
 import re
 import sys
 import zipfile
+
+
+def load_expected_interfaces(root):
+    pins = json.loads((root / "tools" / "client-versions.json").read_text(encoding="utf-8"))["flavors"]
+    interfaces = {str(flavor["interface"]) for flavor in pins.values()}
+    if not interfaces:
+        raise ValueError("No client interfaces pinned in tools/client-versions.json")
+    return interfaces
 
 
 def build(root, tag, output):
@@ -16,9 +25,11 @@ def build(root, tag, output):
     versions = [line.partition(":")[2].strip() for line in lines if line.startswith("## Version:")]
     if versions != [match[1]]:
         raise ValueError(f"Release tag {tag} differs from TOC version {versions}")
-    interfaces = [line.partition(":")[2].strip() for line in lines if line.startswith("## Interface:")]
-    if interfaces != ["16001"]:
-        raise ValueError(f"Expected WoW Forever Interface 16001, got {interfaces}")
+    interface_lines = [line.partition(":")[2].strip() for line in lines if line.startswith("## Interface:")]
+    declared = {part for line in interface_lines for part in re.split(r",\s*", line) if part}
+    expected_interfaces = load_expected_interfaces(root)
+    if len(interface_lines) != 1 or declared != expected_interfaces:
+        raise ValueError(f"Expected pinned interface(s) {sorted(expected_interfaces)}, got {interface_lines}")
     files = {f"ForeverUIStudio/{toc.name}": toc}
     if (root / "LICENSE").is_file():
         files["ForeverUIStudio/LICENSE"] = root / "LICENSE"
@@ -27,7 +38,7 @@ def build(root, tag, output):
         if not entry or entry.startswith("#"):
             continue
         path = PurePosixPath(entry)
-        if path.is_absolute() or ".." in path.parts or path.suffix not in {".lua", ".xml"}:
+        if path.is_absolute() or ".." in path.parts or path.suffix.lower() not in {".lua", ".xml"}:
             raise ValueError(f"Unexpected TOC entry: {entry}")
         files[f"ForeverUIStudio/{path}"] = addon / path
     if not {f"ForeverUIStudio/{name}" for name in ("Studio.lua", "Parts.xml")} <= files.keys():
@@ -44,6 +55,7 @@ def build(root, tag, output):
     with zipfile.ZipFile(package, "x", zipfile.ZIP_DEFLATED) as archive:
         for name, data in sorted(contents.items()):
             info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            info.external_attr = 0o644 << 16
             archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(package) as archive:
         if archive.testzip() or set(archive.namelist()) != set(contents):
