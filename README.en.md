@@ -1,4 +1,4 @@
-# Forever UI Studio 1.0.1
+# Forever UI Studio 1.0.2
 
 [Deutsch](README.md) · [Patch notes](CHANGELOG.md)
 
@@ -6,9 +6,11 @@ Forever UI Studio is a standalone development addon for **WoW Forever 1.60.1**. 
 
 ## Getting started
 
-1. Download [ForeverUIStudio-1.0.1.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.0.1/ForeverUIStudio-1.0.1.zip). Extract it into the Forever installation's `Interface/AddOns` folder. Check that the manifest is at `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc`.
+1. Download [ForeverUIStudio-1.0.2.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.0.2/ForeverUIStudio-1.0.2.zip). Extract it into the Forever installation's `Interface/AddOns` folder. Check that the manifest is at `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc`.
 2. Enable the addon and type `/foreverui`. A German client selects German. All other clients use English. The Studio keeps text captured from the game, technical frame names and your custom names as supplied.
 3. Choose a sample from the library. The six categories cover player and target frames, the minimap, quest tracker, action bars, experience and reputation. Use **Full native view** to inspect what the client currently shows.
+
+The first `/foreverui` after login or `/reload` opens the Inspector. Use `/foreverui design` to start in Design mode. Reopening the Studio during the same session preserves your mode.
 
 | Key or command | Action |
 | --- | --- |
@@ -29,8 +31,9 @@ A translucent **Studio · Esc** button remains available when the controls are h
 Search by display name or Blizzard frame name. Use **All** to show filters for favorites, recent items, samples, native frames and the live HUD. Blizzard panels can depend on the character, game state or an addon loaded on demand.
 
 - **Unchecked** means the Studio has not tried to capture this item yet. **Ready** means a preview is available.
-- **Layout only** shows the arrangement of a hidden frame. **Incomplete** indicates skipped content. Open **Details** to see omissions.
-- **Open original** means the game needs to display the original first. Use **In-game original**, return to the Studio and choose **Measure again**. Some frames are protected or have no readable content.
+- **Load preview** loads the relevant Blizzard module on demand. The Inspector adds an item to **Active elements** only after it can measure the preview. If a capture fails, the previous preview stays in place.
+- **Layout only** shows a hidden or unpositioned frame. When screen coordinates are missing, the JSON field `sample.geometrySource` identifies the use of relative anchors (`anchors`) or child bounds (`children`). **Incomplete** indicates skipped content. Open **Details** to see omissions.
+- **Open original** takes you to the game. Open the relevant window if needed, then select **Back to Studio** to retry automatically. Disabled entries are protected, have no readable content or require a different game state.
 
 Click a region to measure it. Click an empty area to return to the whole element. Use **Solo** to isolate one selection and **Fit** to bring it inside the preview. Unlock its position before fitting. **Compare** measures a fixed example against the corresponding live frame. The Studio reports missing regions and differences in position and size.
 

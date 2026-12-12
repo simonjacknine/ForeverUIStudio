@@ -4,11 +4,13 @@
 
 Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt UI-Elemente aus dem lokalen Spielclient, bietet feste Beispielzustände für sechs HUD-Elemente und exportiert die gemessene Geometrie für Skycoat.
 
-## Installation und Bedienung · 1.0.1
+## Installation und Bedienung · 1.0.2
 
 Das Studio verwendet auf einem deutschen WoW-Client automatisch Deutsch. Bei allen anderen Spielsprachen und bei fehlender Spracherkennung ist Englisch die Standardsprache. Texte aus dem laufenden Spiel, technische Frame-Namen und eigene Layoutnamen bleiben erhalten. Die Beschriftungen im JSON-Profilformat der Version 1 bleiben für bestehende Werkzeuge kompatibel.
 
-Entpacke `ForeverUIStudio-1.0.1.zip` unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
+Entpacke [ForeverUIStudio-1.0.2.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.0.2/ForeverUIStudio-1.0.2.zip) unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
+
+Beim ersten Öffnen nach dem Anmelden oder `/reload` startet das Studio im Inspektor. Mit `/foreverui design` kannst du direkt im Design-Modus starten. Innerhalb derselben Sitzung bleibt der zuletzt gewählte Modus erhalten.
 
 | Taste oder Befehl | Wirkung |
 | --- | --- |
@@ -26,7 +28,7 @@ Das Studio verändert keine gespeicherten Tastenbelegungen. Im Kampf pausieren d
 
 Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer Ansichten. Der Katalog umfasst zusätzlich 10.927 Quellpfade. Ein Pfad kann auch ein Unterelement eines Fensters sein. Der Filter **HUD live** enthält 75 vorab erfasste Einträge. Beim Öffnen ergänzt das Studio vorhandene Aktionsknöpfe, Ziel- und Fokuszauberleisten sowie die zugehörigen Zielrahmen.
 
-Inspektor und Design-Modus zeigen für Katalogeinträge das Ergebnis der letzten Erfassung. **Ungeprüft** bedeutet, dass es in dieser Sitzung noch keinen Versuch gab. **Bereit** steht für eine lesbare Vorschau. **Nur Layout** zeigt die Anordnung eines ausgeblendeten Originals. **Unvollständig** weist auf ausgelassene Inhalte hin. Bei **Original öffnen** den Spielzustand herstellen und neu vermessen. **Geschützt** und **Kein lesbarer Inhalt** bezeichnen die jeweilige Grenze der Erfassung. Die optische Übereinstimmung mit einem nativen Screenshot bleibt für alle Varianten offen.
+**Ungeprüft** bedeutet, dass es in dieser Sitzung noch keinen Versuch gab. **Bereit** steht für eine lesbare Vorschau. **Nur Layout** zeigt die Anordnung eines ausgeblendeten oder noch nicht positionierten Originals. Dafür nutzt das Studio die Größen und relativen Anker des Clients. Im JSON kennzeichnet `sample.geometrySource` eine Berechnung aus Ankern (`anchors`) oder Teilflächen (`children`). **Unvollständig** weist auf ausgelassene Inhalte hin. Die optische Übereinstimmung mit einem nativen Screenshot bleibt für alle Varianten offen.
 
 ### Inspektor
 
@@ -72,7 +74,9 @@ Mit `/gazette check ForeverUIStudio` prüfst du nach dem Laden beider Addons die
 
 ## Spielfenster und HUD durchsuchen
 
-Suche links nach einem Fensternamen wie **Charakterfenster**, **Zauberbuch**, **Talente**, **Berufe**, **Weltkarte** oder **Einstellungen**. Auch Blizzard-Frame- und Modulnamen sind durchsuchbar. Die Pfeile unter den Treffern blättern durch den Katalog. Ein Klick fügt den Frame zu **Aktive Elemente** hinzu. Über **Frame und Quelldatei** kannst du seinen Namen und den Link zur Definition kopieren.
+Suche links nach einem Fensternamen wie **Charakterfenster**, **Zauberbuch**, **Talente**, **Berufe**, **Weltkarte** oder **Einstellungen**. Auch Blizzard-Frame- und Modulnamen sind durchsuchbar. Die Pfeile unter den Treffern blättern durch den Katalog. **Vorschau laden** lädt das zugehörige Blizzard-Modul auf Wunsch. Der Inspektor fügt nur messbare Vorschauen zu **Aktive Elemente** hinzu. Bei einer fehlgeschlagenen Messung bleibt die bisherige Ansicht erhalten. Über **Frame und Quelldatei** kannst du den Namen und den Link zur Definition kopieren.
+
+**Original öffnen** wechselt direkt aus der Trefferliste ins Spiel. Öffne dort bei Bedarf den passenden Dialog und klicke auf **Zurück ins Studio**. Das Studio prüft den Eintrag erneut. Ausgegraute Einträge sind geschützt, enthalten keine lesbare Grafik oder benötigen einen anderen Spielzustand. Die Suche selbst öffnet keine Fenster.
 
 **Original im Spiel** wechselt zur interaktiven Blizzard-Oberfläche. Öffne dort bei Bedarf den gewünschten Zustand, etwa die Bank beim Bankier. **Zurück ins Studio** erfasst die aktuell gezeigten Regionen mit ihren Texturen, Texten, Masken und Positionen. 3D-Szenen sowie geschützte oder erst bei einer Interaktion erzeugte Inhalte sind im Original sichtbar, soweit der Spielclient sie freigibt. Der JSON-Export führt ausgelassene Regionen unter `sample.omissions` auf, wenn die Erfassung ein Profil erzeugen konnte.
 

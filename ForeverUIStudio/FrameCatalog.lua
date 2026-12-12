@@ -80,16 +80,21 @@ end
 local function resolve(path)
     local obj=_G
     for key in path:gmatch("[%w_]+") do
+        if obj~=_G and obj.IsForbidden and obj:IsForbidden() then error(L("Region is restricted"),0) end
         obj=obj[key]
+        if issecretvalue and issecretvalue(obj) then error(L("Protected client value"),0) end
         if not obj then return end
     end
     return obj
 end
 
+local function canLoad(item)
+    return C_AddOns and C_AddOns.IsAddOnLoadOnDemand(item.addon) and not C_AddOns.IsAddOnLoaded(item.addon)
+end
+
 function S.resolveCatalogFrame(item,load)
     local obj=item.reference or resolve(item.native)
-    if not obj and load and C_AddOns and C_AddOns.IsAddOnLoadOnDemand(item.addon)
-        and not C_AddOns.IsAddOnLoaded(item.addon) then
+    if not obj and load and canLoad(item) then
         local ok,reason=C_AddOns.LoadAddOn(item.addon)
         if not ok then error(item.addon..L(" could not be loaded (")..tostring(reason)..")",0) end
         obj=resolve(item.native)
@@ -102,6 +107,18 @@ function S.openCatalogOriginal(item)
     local frame=S.resolveCatalogFrame(item,true)
     local owner=frame
     local route=item
+    -- Some subframes are only created when their window/tab is opened.
+    if not owner then
+        local path=item.native
+        while path and not route.opener do
+            path=path:match("^(.+)%.[^.]+$")
+            if path and index[path] then
+                route=S.items[index[path]]
+                owner=S.resolveCatalogFrame(route,false)
+                if owner then break end
+            end
+        end
+    end
     while route do
         if owner and owner:IsForbidden() then error(L("This window is protected."),0) end
         if route.opener then
@@ -124,15 +141,45 @@ function S.previewStatus(item)
     return item.previewStatus or L("Unchecked")
 end
 
+-- Probe just the current page. Loading a module and opening a Blizzard
+-- window are separate, explicit actions, neither is a selection.
+local function inspectRow(item,failed)
+    local obj=S.resolveCatalogFrame(item,false)
+    if obj and obj.IsForbidden and obj:IsForbidden() then return "blocked",L("Protected") end
+    if failed and item.previewStatus==L("Protected") then return "blocked",L("Protected") end
+    if not obj and canLoad(item) then
+        if failed then return "blocked",L("Module unavailable") end
+        return "load",L("Load preview")
+    end
+    if failed or not obj or not obj.GetObjectType or not S.hasCatalogContent(obj) then
+        local root=item.native:match("^[^.]+")
+        if item.opener or openers[root] or names[root] or (UIPanelWindows and UIPanelWindows[root]) then
+            return "original",L("Open original")
+        end
+        return "blocked",obj and L("No readable content") or L("Needs game state")
+    end
+    if item.captureFailed then return "preview",L("Retry preview") end
+    return "preview",S.previewStatus(item)
+end
+
+function S.catalogAction(item,failed)
+    if InCombatLockdown() then return "blocked",L("Paused") end
+    local ok,action,status=pcall(inspectRow,item,failed)
+    if ok then return action,status end
+    return "blocked",S.restrictedCapture(action) and L("Protected") or L("No readable content")
+end
+
 local function captureCatalog(scene)
     local item=scene.item
     local ok,err=pcall(S.captureOriginal,scene)
     if ok then
+        item.captureFailed=nil
         if scene.partial then item.previewStatus=L("Incomplete")
-        elseif scene.sample.hidden then item.previewStatus=L("Layout only")
+        elseif scene.sample.hidden or scene.sample.geometrySource then item.previewStatus=L("Layout only")
         else item.previewStatus=L("Ready") end
         return
     end
+    item.captureFailed=true
     if S.restrictedCapture(err) then item.previewStatus=L("Protected")
     elseif err==L("Paused in combat") then item.previewStatus=L("Paused")
     elseif err==L("No readable visible regions") and not (scene.sample and scene.sample.hidden) then
@@ -141,10 +188,10 @@ local function captureCatalog(scene)
     error(err,0)
 end
 
--- Lua 5.1 lower() only handles ASCII on the client.
+-- Applying locale-dependent Lua 5.1 lower() to UTF-8 bytes can corrupt umlauts.
 local umlauts={["Ä"]="ä", ["Ö"]="ö", ["Ü"]="ü"}
 local function fold(text)
-    return (text:lower():gsub("\195[\132\150\156]",umlauts))
+    return (text:gsub("[A-Z]+",string.lower):gsub("\195[\132\150\156]",umlauts))
 end
 
 local function makeItem(path,addon,source,reference)
@@ -153,7 +200,7 @@ local function makeItem(path,addon,source,reference)
         reference=reference,templates={},opener=openers[path],catalog=true,
         sources={frameXML=sourceBase..filename,files={filename}},
         variants={{id="native",label=L("Measure original"),exportLabel="Original vermessen",capture=captureCatalog,isNative=true}}}
-    item.search=fold(item.label.." "..path.." "..addon)
+    item.search=fold(item.label.." "..path.." "..addon:gsub("^Blizzard_",""))
     return item
 end
 
@@ -263,10 +310,12 @@ function S.searchItems(query,filter)
     local recent,matches={},{}
     for rank,id in ipairs(db.recent) do recent[id]=rank end
     query=fold(query or "")
+    local byModule=query:sub(1,9)=="blizzard_"
     for i,item in ipairs(S.items) do
         local include=filter==1 or (filter==2 and db.favorites[item.id]) or (filter==3 and recent[item.id])
             or (filter==4 and not item.catalog) or (filter==5 and item.catalog) or (filter==6 and item.hud)
-        if include and (query=="" or (item.search or fold(item.label.." "..item.native)):find(query,1,true)) then
+        if include and (query=="" or (item.search or fold(item.label.." "..item.native)):find(query,1,true)
+            or (byModule and item.addon and item.addon:lower():find(query,1,true))) then
             matches[#matches+1]=i
         end
     end

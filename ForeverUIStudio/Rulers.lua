@@ -288,7 +288,7 @@ function S.rulers(canvas)
             line(x2-3,y2-3,6,6,1,.35,.85,1)
             if link.highlighted then
                 local targetTag=link.toPart and (link.toId.."."..link.toPart) or link.toId
-                label(("%s → %s:%s (%+.0f,%+.0f)"):format(link.fromPoint,targetTag,link.toPoint,link.dx,link.dy),
+                label(("%s -> %s:%s (%+.0f,%+.0f)"):format(link.fromPoint,targetTag,link.toPoint,link.dx,link.dy),
                     math.max(6*k,math.min(w-180*k,mx+4*k)),math.max(6*k,math.min(h-16*k,(y1+y2)/2-7*k)))
             end
         end

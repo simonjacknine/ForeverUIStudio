@@ -86,7 +86,7 @@ function Stage:tree()
     local function collect(parent,depth)
         for _,n in ipairs(children[parent] or {}) do
             local tag=string.rep("  ",depth)..(depth>0 and "↳ " or "")..n.id
-            if n.anchor.targetPart then tag=tag.." → "..n.anchor.targetPart end
+            if n.anchor.targetPart then tag=tag.." -> "..n.anchor.targetPart end
             if n.group then tag=tag.." ["..n.group.."]" end
             if not n.visible then tag=tag..L(" (off)") end
             rows[#rows+1]={node=n,label=tag}

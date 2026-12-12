@@ -2,7 +2,7 @@
 ## Title: Forever UI Studio
 ## Notes: Inspect WoW Forever UI elements, design layouts and export geometry for Skycoat.
 ## Notes-deDE: UI-Elemente von WoW Forever untersuchen, Layouts gestalten und Geometrie für Skycoat exportieren.
-## Version: 1.0.1
+## Version: 1.0.2
 ## SavedVariables: ForeverUIStudioDB
 ## X-AddonGazette: 1
 Locale.lua

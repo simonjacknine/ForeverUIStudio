@@ -33,6 +33,59 @@ local function readObject(o)
     public(o)
     if public(o:IsForbidden()) then error(L("Region is restricted"),0) end
 end
+
+local function nativeChild(o)
+    readObject(o)
+    if not public(o:IsShown()) then return false end
+    local location=o.GetSourceLocation and public(o:GetSourceLocation()) or ""
+    local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
+    return not addon or addon:match("^Blizzard_")
+end
+
+local function visibleLayer(o,frame)
+    if public(o:GetAlpha())==0 then return end
+    local layer,sub=values(o:GetDrawLayer())
+    if not public(frame:IsDrawLayerEnabled(layer)) then return end
+    if layer=="HIGHLIGHT" and not public(frame:IsHighlightLocked()) then return end
+    if frame.GetButtonState then
+        local state=public(frame:GetButtonState())
+        local enabled=public(frame:IsEnabled())
+        local pushed=frame.GetPushedTexture and frame:GetPushedTexture()
+        local disabled=frame.GetDisabledTexture and frame:GetDisabledTexture()
+        local normal=frame.GetNormalTexture and frame:GetNormalTexture()
+        if (o==pushed and state~="PUSHED") or
+           (o==disabled and enabled) or
+           (o==normal and ((state=="PUSHED" and pushed) or (not enabled and disabled))) then return end
+    end
+    return layer,sub
+end
+
+-- Cheap existence check, not a capture. Stop at the first drawable branch.
+-- A full capture still validates geometry, masks and resources before use.
+function S.hasCatalogContent(o,parent)
+    if parent then
+        if not nativeChild(o) then return false end
+    else readObject(o) end
+    local kind=public(o:GetObjectType())
+    if kind=="Texture" or kind=="FontString" then
+        parent=parent or public(o:GetParent())
+        readObject(parent)
+        if not visibleLayer(o,parent) then return false end
+        if kind=="FontString" then return (public(o:GetText()) or "")~="" end
+        return public(o:GetAtlas()) or public(o:GetTextureFileID()) or public(o:GetTexture())
+    end
+    if kind=="Minimap" then return true end
+    if not o.GetRegions or public(o:GetEffectiveAlpha())==0 then return false end
+    local function any(...)
+        for i=1,select("#",...) do
+            local obj=select(i,...)
+            local ok,found=pcall(S.hasCatalogContent,obj,o)
+            if ok and found then return true end
+        end
+    end
+    return any(o:GetRegions()) or any(o:GetChildren())
+end
+
 local function sourceAnchors(o)
     local anchors={}
     for i=1,public(o:GetNumPoints()) do
@@ -136,6 +189,73 @@ function S.restrictedCapture(err)
         or err==L("All readable regions are protected")
 end
 
+-- UIPanelManager anchors some LoadOnDemand windows only when they open.
+-- Reconstruct their local layout without moving, showing or running scripts
+-- on the originals. All coordinates here use the same space as G.rect.
+local function catalogLayout(root,sample)
+    local boxes={}
+    local function resolve(o)
+        readObject(o)
+        if boxes[o]~=nil then return boxes[o] or nil end
+        boxes[o]=false -- also breaks cyclic anchor dependencies
+        local rect=G.rect(o,values)
+        if rect then boxes[o]=rect return rect end
+        local scale=public(o:GetEffectiveScale())
+        if not G.number(scale) or scale<=0 then return end
+        local w,h=public(o:GetWidth()),public(o:GetHeight())
+        w=G.number(w) and w*scale or 0
+        h=G.number(h) and h*scale or 0
+        local x,y,u,v
+        for i=1,public(o:GetNumPoints()) do
+            local point,relative,to,dx,dy=values(o:GetPoint(i))
+            local uv=G.points[point]
+            local ref=resolve(relative or public(o:GetParent()))
+            if not (uv and ref and G.points[to or point] and G.number(dx) and G.number(dy)) then return end
+            local p=G.point(ref,to or point)
+            local px,py=p.x+dx*scale,p.y-dy*scale
+            if not x then
+                x,y,u,v=px,py,uv[1],uv[2]
+            else
+                if uv[1]~=u then w=(px-x)/(uv[1]-u) end
+                if uv[2]~=v then h=(py-y)/(uv[2]-v) end
+            end
+        end
+        if not (w>0 and h>0 and G.number(w) and G.number(h)) then return end
+        if not x then
+            -- Only a selected object or its unplaced top-level panel may
+            -- supply a local origin. Never stack unanchored children at (0,0).
+            if o~=root and public(o:GetParent())~=UIParent then return end
+            x,y,u,v=0,0,0,0
+        end
+        local l,t=x-w*u,y-h*v
+        boxes[o]={left=l,top=t,right=l+w,bottom=t+h}
+        sample.geometrySource=sample.geometrySource or "anchors"
+        return boxes[o]
+    end
+    local origin=resolve(root)
+    if not origin and root.GetRegions then
+        -- Layout containers can have zero area even while their children
+        -- are independently anchored to other parts of the UI.
+        local function collect(child)
+            if not nativeChild(child) or public(child:GetObjectType())=="MaskTexture" then return end
+            local box=resolve(child)
+            if box then
+                origin=G.union(origin,box)
+            elseif child.GetRegions then
+                for _,obj in ipairs({child:GetRegions()}) do pcall(collect,obj) end
+                for _,obj in ipairs({child:GetChildren()}) do pcall(collect,obj) end
+            end
+        end
+        for _,obj in ipairs({root:GetRegions()}) do pcall(collect,obj) end
+        for _,obj in ipairs({root:GetChildren()}) do pcall(collect,obj) end
+        if origin then
+            sample.geometrySource="children"
+            boxes[root]=origin
+        end
+    end
+    return origin,resolve
+end
+
 local function capture(s)
     if InCombatLockdown() then error(L("Paused in combat"),0) end
     s.pool=s.pool or {}
@@ -155,6 +275,7 @@ local function capture(s)
         bucket.used=0
     end
     s.parts,s.resources,s.nodes,s.partial={},{},{native=s.root},false
+    s.sample={mode="Nativer sichtbarer Zustand bei der Erfassung",omissions={}}
     local allocated,seenIds={},{}
     local function uniqueId(base)
         local count=(seenIds[base] or 0)+1
@@ -204,12 +325,15 @@ local function capture(s)
     readObject(original)
     local hidden=not public(original:IsVisible())
     if hidden and not s.item.catalog then error(L("Original frame is hidden: ")..tostring(name)) end
-    local origin=assert(G.rect(original),L("Native frame geometry unavailable"))
+    local origin,rect
+    if s.item.catalog then origin,rect=catalogLayout(original,s.sample)
+    else origin,rect=G.rect(original),G.rect end
+    if not origin then error(L("Native frame geometry unavailable"),0) end
     for _,src in ipairs(sources or {}) do origin=G.union(origin,G.rect(src.frame)) end
     local unit=public(original:GetEffectiveScale())
+    if not G.number(unit) or unit<=0 then error(L("Native frame geometry unavailable"),0) end
     s.root:SetSize((origin.right-origin.left)/unit,(origin.bottom-origin.top)/unit)
     s.native=name
-    s.sample={mode="Nativer sichtbarer Zustand bei der Erfassung",omissions={}}
     s.sample.hidden=hidden or nil
     if hidden then s.sample.mode="Nativer Layoutzustand eines ausgeblendeten Frames" end
     if missing then s.sample.omissions=missing end
@@ -224,7 +348,7 @@ local function capture(s)
         levels[z]=true
     end
     local function locate(o,copy,id,asset,role,reserve)
-        local box=assert(G.rect(o),L("No readable area"))
+        local box=assert(rect(o),L("No readable area"))
         local k=public(o:GetEffectiveScale())/unit
         copy:SetScale(k)
         copy:SetSize((box.right-box.left)/unit/k,(box.bottom-box.top)/unit/k)
@@ -292,20 +416,8 @@ local function capture(s)
     end
     local function region(o,owner,id,alpha,frame,barInfo)
         readObject(o)
-        if not public(o:IsShown()) or public(o:GetAlpha())==0 then return end
-        local layer,sub=values(o:GetDrawLayer())
-        if not public(frame:IsDrawLayerEnabled(layer)) then return end
-        if layer=="HIGHLIGHT" and not public(frame:IsHighlightLocked()) then return end
-        if frame.GetButtonState then
-            local state=public(frame:GetButtonState())
-            local enabled=public(frame:IsEnabled())
-            local pushed=frame.GetPushedTexture and frame:GetPushedTexture()
-            local disabled=frame.GetDisabledTexture and frame:GetDisabledTexture()
-            local normal=frame.GetNormalTexture and frame:GetNormalTexture()
-            if (o==pushed and state~="PUSHED") or
-               (o==disabled and enabled) or
-               (o==normal and ((state=="PUSHED" and pushed) or (not enabled and disabled))) then return end
-        end
+        local layer,sub=visibleLayer(o,frame)
+        if not layer then return end
         local kind=o:GetObjectType()
         if kind=="MaskTexture" then return end -- Applied to actual owners below.
         local targetOwner=owner
@@ -401,7 +513,7 @@ local function capture(s)
         -- Ignore parent scale here; every copied region is placed from common native coordinates.
         holder:SetAllPoints(s.root)
         if public(frame:DoesClipChildren()) then
-            local box=assert(G.rect(frame),L("Missing clipping area"))
+            local box=assert(rect(frame),L("Missing clipping area"))
             holder:ClearAllPoints()
             holder:SetSize((box.right-box.left)/unit,(box.bottom-box.top)/unit)
             holder:SetPoint("TOPLEFT",s.root,"TOPLEFT",(box.left-origin.left)/unit,(origin.top-box.top)/unit)
@@ -448,15 +560,11 @@ local function capture(s)
             issue(id,"Dynamischer Textinhalt")
         end
         local function visit(child,n,isFrame)
-            readObject(child)
-            if not public(child:IsShown()) then return end
+            if not nativeChild(child) then return end
             -- End caps, page controls and the key ring are independent switches.
             if moduleKey=="main" and (child==frame.EndCaps or child==frame.ActionBarPageNumber
                 or child==frame.VehicleLeaveButton) then return end
             if moduleKey=="bags" and child==KeyRingButton then return end
-            local location=child.GetSourceLocation and public(child:GetSourceLocation()) or ""
-            local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
-            if addon and not addon:match("^Blizzard_") then return end
             local key=public(child:GetParentKey())
             if not key or key=="" then key=public(child:GetName()) or (child:GetObjectType()..n) end
             local childId=uniqueId(id.."."..tostring(key))

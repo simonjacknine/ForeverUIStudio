@@ -11,10 +11,11 @@ function G.number(n)
 end
 
 -- Common unscaled root space, with Y pointing down. Textures may have their own scale.
-function G.rect(region)
+function G.rect(region,validate)
     if not region then return nil end
     local x,y,w,h = region:GetRect()
     local s = region:GetEffectiveScale()
+    if validate then validate(x,y,w,h,s) end
     if not (G.number(x) and G.number(y) and G.number(w) and G.number(h) and G.number(s))
         or w <= 0 or h <= 0 or s <= 0 then return nil end
     return {left=x*s, top=-(y+h)*s, right=(x+w)*s, bottom=-y*s}

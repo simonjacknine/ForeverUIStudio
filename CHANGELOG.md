@@ -1,3 +1,17 @@
+## [1.0.2] - 2026-12-12
+
+### Changed
+
+- The Inspector opens first after login or /reload. Use /foreverui design to start in Design mode.
+- The Inspector checks a preview before adding it to Active elements. If a capture fails, your previous preview and measurements stay available.
+- Choose Load preview to load the Blizzard module on demand. If a panel needs live game data, choose Open original, display the relevant content and select Back to Studio to retry.
+
+### Fixed
+
+- The Inspector can now preview panels such as Professions before WoW positions them, using their original sizes, anchors and child regions.
+- Catalog searches handle German umlauts correctly. Short queries no longer match every module through the shared Blizzard_ prefix.
+- Text labels and simple markers replace symbols that appeared as empty squares on some controls.
+
 ## [1.0.1] - 2026-12-12
 
 **English and German localization**
