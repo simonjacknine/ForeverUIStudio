@@ -432,9 +432,9 @@ api.click("JSON kopieren")
 assert(exportFrame.box:GetText():find('"comparison":{',1,true),"Soll/Ist-Abgleich muss comparison ins JSON schreiben")
 assert(exportFrame.box:GetText():find('"status":"Abgeglichen"',1,true))
 api.click("Schließen")
-api.click("✓ Soll/Ist")
+api.click("[x] Soll/Ist")
 
-api.click("✓ Pixelmessung")
+api.click("[x] Pixelmessung")
 api.click("Pixelmessung")
 local ruler
 for _,obj in ipairs(api.objects) do if obj.draw then ruler=obj end end
@@ -502,7 +502,7 @@ api.flush()
 assert(win:IsShown() and ruler:IsShown(),"Ausgewählter Frame aus Picker muss im Studio geöffnet werden")
 
 -- Return to PlayerFrame for combat, retry, build-warning and interface-lock tests.
-api.click("✓ PlayerFrame  ·  Nicht verifiziert")
+api.click("[x] PlayerFrame  ·  Nicht verifiziert")
 api.combat=true
 win.scripts.OnEvent(win,"PLAYER_REGEN_DISABLED")
 assert(not ruler:IsShown() and not border.parent:IsShown())
@@ -521,7 +521,7 @@ assert(ruler:IsShown(),"Neu vermessen muss nach behobenem Ressourcenfehler wiede
 
 -- Unknown Forever 1.60.1 build remains usable with warning; wrong interface hard-blocks.
 api.build="99999"
-api.click("✓ PlayerFrame  ·  Nicht verifiziert")
+api.click("[x] PlayerFrame  ·  Nicht verifiziert")
 assert(ruler:IsShown(),"Unbekannter Forever-Build darf nicht hart sperren")
 api.interface=15000
 api.click("› PlayerFrame  ·  Nicht verifiziert")
@@ -674,7 +674,6 @@ do
     local character
     for _,item in ipairs(S.items) do if item.catalog and item.native=="CharacterFrame" then character=item end end
     assert(character and character.sources.frameXML:find("Blizzard_",1,true))
-    searchFor("Charakterfenster")
     local loads,opens=0,0
     C_AddOns={
         IsAddOnLoadOnDemand=function(addon) return addon==character.addon end,
@@ -692,7 +691,9 @@ do
         end,
     }
     ToggleCharacter=function() opens=opens+1 CharacterFrame:Show() end
-    api.click("Charakterfenster  ·  Ungeprüft")
+    searchFor("Charakterfenster")
+    assert(loads==0 and opens==0)
+    api.click("Vorschau laden  ·  Charakterfenster")
     assert(S.previewStatus(character)=="Nur Layout")
     assert(loads==1 and not CharacterFrame:IsShown())
     api.click("Frame und Quelldatei")
@@ -706,6 +707,82 @@ do
     api.click("JSON kopieren")
     assert(exportFrame.box:GetText():find("file:1234",1,true))
     api.click("Schließen")
+    -- A failed panel must never evict a valid measurement or enter Recent.
+    local merchant=assert(S.catalogItem("frame.MerchantFrame"))
+    local shop=CreateFrame("Frame","MerchantFrame",UIParent)
+    shop:SetSize(200,150)
+    shop:SetPoint("CENTER")
+    shop.forbidden=true
+    searchFor("HÄNDLER")
+    assert(not api.findButton("Geschützt  ·  Händler"):IsEnabled())
+    shop.forbidden=false
+    local stock=shop:CreateTexture()
+    stock:SetAllPoints()
+    stock:SetTexture(5678)
+    searchFor("MerchantFrame")
+    stock:Hide() -- disappears after search and before selection
+    api.click("Händler  ·  Ungeprüft")
+    assert(S.storage.db().settings.itemId==character.id and S.storage.db().recent[1]==character.id)
+    api.click("JSON kopieren")
+    assert(exportFrame.box:GetText():find("file:1234",1,true))
+    api.click("Schließen")
+    assert(not S.favorite(merchant))
+    api.click("Original öffnen  ·  Händler")
+    assert(not win:IsShown())
+    stock:Show()
+    api.click("Zurück ins Studio")
+    assert(win:IsShown() and S.storage.db().settings.itemId==merchant.id)
+    api.click("JSON kopieren")
+    assert(exportFrame.box:GetText():find("file:5678",1,true))
+    api.click("Schließen")
+    stock:Hide()
+    api.click("Neu vermessen")
+    api.click("JSON kopieren")
+    assert(exportFrame.box:GetText():find("file:5678",1,true))
+    api.click("Schließen")
+    -- LoadOnDemand can create the panel first and its children on the next tick.
+    local professions=S.catalogItem("frame.ProfessionsFrame")
+    C_AddOns={
+        IsAddOnLoadOnDemand=function(addon) return addon==professions.addon end,
+        IsAddOnLoaded=function() return ProfessionsFrame~=nil end,
+        LoadAddOn=function()
+            loads=loads+1
+            local f=CreateFrame("Frame","ProfessionsFrame",UIParent)
+            f:Hide()
+            f.GetRect=function() return nil end
+            f.GetWidth=function() return 673 end
+            f.GetHeight=function() return 594 end
+            C_Timer.After(0,function()
+                local art=f:CreateTexture()
+                art:SetTexture(6789)
+                art:SetPoint("TOPLEFT",f,"TOPLEFT",3,-21)
+                art:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-3,3)
+                art.GetRect=function() return nil end
+            end)
+            return true
+        end,
+    }
+    searchFor("ProfessionsFrame")
+    assert(loads==1)
+    api.click("Vorschau laden  ·  Berufe")
+    assert(loads==2 and not ProfessionsFrame:IsShown() and ProfessionsFrame:GetNumPoints()==0)
+    assert(S.storage.db().settings.itemId==professions.id)
+    api.click("JSON kopieren")
+    assert(exportFrame.box:GetText():find("file:6789",1,true))
+    api.click("Schließen")
+    -- A late texture must not overwrite a newer selection.
+    local methods=getmetatable(shop)
+    local loaded=methods.IsObjectLoaded
+    methods.IsObjectLoaded=function(self) return self.file~=5678 end
+    stock:Show()
+    searchFor("MerchantFrame")
+    local retry=api.findButton("[x] Händler  ·  Erneut prüfen")
+    retry.scripts.OnClick(retry)
+    assert(S.storage.db().settings.itemId==professions.id)
+    searchFor("CharacterFrame")
+    api.click("[x] Charakterfenster  ·  Bereit")
+    methods.IsObjectLoaded=loaded
+    assert(S.storage.db().settings.itemId==character.id)
     ruler.draw=draw
 end
 

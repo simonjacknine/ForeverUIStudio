@@ -49,6 +49,7 @@ function frames:IsIgnoringParentAlpha() return self.ignoreParentAlpha or false e
 function frames:IsHighlightLocked() return self.highlightLocked or false end
 function frames:GetButtonState() return self.buttonState or "NORMAL" end
 function frames:IsEnabled() return self.enabled~=false end
+function frames:SetEnabled(enabled) self.enabled=enabled end
 function frames:GetPushedTexture() return self.pushed end
 function frames:GetDisabledTexture() return self.disabled end
 local function contents(self,framesOnly)

@@ -16,12 +16,22 @@ local function variant(label)
     error(label)
 end
 
+S.initializeCatalog()
+-- A static XML name alone never makes a frame selectable. Browsing the
+-- entire static index in the empty client also must not allocate UI objects.
+local objectCount=#api.objects
+for i=S.catalogStart,#S.items do
+    local action,status=S.catalogAction(S.items[i])
+    assert((action=="blocked" or action=="original") and #status>0,S.items[i].native)
+end
+assert(#api.objects==objectCount)
 -- Preserve the 0.2.0 native selection after inserting more variants.
 ForeverUIStudioDB={settings={item=1,variant=3}}
 assert(S.storage.loadSettings({item=1,variant=1}).variant==#S.items[1].variants)
-ForeverUIStudioDB=nil
+ForeverUIStudioDB={settings={mode="design",itemId="frame.MerchantFrame",variantId="native"}}
 SlashCmdList.FOREVERUISTUDIO("")
 api.flush()
+assert(ForeverUIStudioDB.settings.mode=="inspect" and ForeverUIStudioDB.settings.itemId=="player")
 local win=ForeverUIStudioWindow
 local canvas=find(function(o) return o.inspectHover end)
 local keys=find(function(o) return o.parent==win and o.keyboard end)
@@ -43,6 +53,15 @@ local function player()
     return find(function(o) return o.atlas=="UI-HUD-UnitFrame-Player-Portrait-Mask" and o:IsVisible() end)
 end
 local before=G.rect(player())
+assert(api.findButton("[x] Inspektor"):IsVisible())
+api.click("Aus")
+assert(not pcall(player))
+api.click("Ein")
+assert(player())
+api.click("Fixieren")
+assert(api.findButton("Lösen"):IsVisible())
+api.click("Lösen")
+assert(api.findButton("Fixieren"):IsVisible())
 key("W",true)
 key("F8")
 assert(win:IsShown() and reveal:IsVisible() and reveal:GetAlpha()==.5)
@@ -122,7 +141,7 @@ api.click("Einpassen") assert(not profile().clipped)
 api.click("100 %") assert(profile().clipped)
 api.click("Solo")
 assert(not pcall(player))
-api.click("✓ Solo") assert(player())
+api.click("[x] Solo") assert(player())
 api.click("TargetFrame  ·  Nicht verifiziert")
 local captures=0
 function Screenshot()
@@ -335,5 +354,73 @@ local model=CreateFrame("DressUpModel",nil,window)
 model:SetAllPoints()
 capture(preview)
 assert(preview.partial and S.previewStatus(group)=="Unvollständig")
+
+-- A LoadOnDemand panel has dimensions before the UIPanel manager places it.
+-- Its children may only expose relative anchors, including stretched rectangles.
+local profession=assert(S.catalogItem("frame.ProfessionsFrame"))
+local panel=CreateFrame("Frame","ProfessionsFrame",UIParent)
+panel:SetSize(673,594)
+panel:Hide()
+local function noRect(o)
+    o.GetRect=function() return nil end
+    o.GetWidth=function(self) return self.w or 0 end
+    o.GetHeight=function(self) return self.h or 0 end
+end
+noRect(panel)
+local page=CreateFrame("Frame",nil,panel)
+page:SetPoint("TOPLEFT",panel,"TOPLEFT",10,-30)
+page:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-12,20)
+page:SetClipsChildren(true)
+noRect(page)
+local art=page:CreateTexture()
+art:SetTexture(101)
+art:SetPoint("TOPLEFT",page,"TOPLEFT",0,0)
+art:SetPoint("BOTTOMRIGHT",page,"BOTTOMRIGHT",0,0)
+noRect(art)
+local badge=page:CreateTexture()
+badge:SetTexture(102)
+badge:SetSize(40,20)
+badge:SetScale(.5)
+badge:SetPoint("RIGHT",art,"RIGHT",-4,0)
+noRect(badge)
+local layout=S.newScene(canvas,profession,profession.variants[1])
+capture(layout)
+assert(layout.sample.geometrySource=="anchors" and S.previewStatus(profession)=="Nur Layout")
+assert(#layout.parts==2 and panel:GetNumPoints()==0 and not panel:IsShown())
+local box,rects=layout:bounds()
+near(box.right-box.left,651*layout.root:GetEffectiveScale())
+near(box.bottom-box.top,544*layout.root:GetEffectiveScale())
+near(rects[1].right-rects[2].right,2*layout.root:GetEffectiveScale())
+near(rects[2].bottom-rects[2].top,10*layout.root:GetEffectiveScale())
+-- A zero-sized container can still have independently positioned content.
+panel:SetSize(0,0)
+page:Hide()
+local external=panel:CreateTexture()
+external:SetSize(90,35)
+external:SetPoint("CENTER",UIParent)
+external:SetTexture(103)
+capture(layout)
+assert(layout.sample.geometrySource=="children" and #layout.parts==1)
+near(layout.root:GetWidth(),90)
+near(layout.root:GetHeight(),35)
+-- A protected coordinate must never be treated as an ordinary missing value.
+local secret={}
+local originalSecret=issecretvalue
+issecretvalue=function(value) return value==secret end
+panel.GetRect=function() return secret,0,673,594 end
+local ok,why=pcall(capture,layout)
+assert(not ok and S.restrictedCapture(why))
+issecretvalue=originalSecret
+noRect(panel)
+-- Cyclic references are skipped while independent regions remain usable.
+page:Show()
+panel:SetSize(673,594)
+badge:ClearAllPoints()
+badge:SetPoint("TOPLEFT",badge)
+capture(layout)
+assert(layout.partial and #layout.parts==2)
+-- The common Blizzard_ module prefix must not make every entry match "d".
+assert(#S.searchItems("d",1)<#S.items*.8)
+assert(#S.searchItems("Blizzard_Professions",1)>=1)
 print("OK: Modulwahl vom Inspektor bis zum Reimport, geschützte Anker, dynamische Kinder und Katalogstatus")
 print("OK: 1.0 Arbeitsfläche, Tastatur, 32 Anzeigekombinationen, Aufnahme, Import, Gruppen, Verlauf, Cooldowns und Wiederverwendung")

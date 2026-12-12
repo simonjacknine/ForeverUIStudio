@@ -109,6 +109,37 @@ if language == "deDE" then
             ["locale"] = "deDE",
             ["version"] = "1.0.1",
         },
+        {
+            ["changes"] = {
+                {
+                    ["text"] = "Nach dem Anmelden oder /reload öffnet sich zuerst der Inspektor. Mit /foreverui design startest du direkt im Design-Modus.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "Der Inspektor prüft die Vorschau, bevor er ein Element in die aktive Liste aufnimmt. Schlägt die Erfassung fehl, bleiben die bisherige Vorschau und ihre Messwerte erhalten.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "Mit „Vorschau laden“ lädst du das Blizzard-Modul bei Bedarf. Braucht ein Fenster aktuelle Spieldaten, wähle „Original öffnen“, rufe den passenden Inhalt auf und klicke für einen neuen Versuch auf „Zurück ins Studio“.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "Der Inspektor kann Fenster wie „Berufe“ bereits anzeigen, bevor WoW sie positioniert. Er nutzt dafür die Originalgrößen, Anker und Teilflächen.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Die Katalogsuche erkennt deutsche Umlaute korrekt. Kurze Suchbegriffe treffen nicht mehr über den gemeinsamen Präfix Blizzard_ auf jedes Modul zu.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Beschriftungen und einfache Markierungen ersetzen Symbole, die auf einigen Schaltflächen als leere Kästchen erschienen.",
+                    ["type"] = "fixed",
+                },
+            },
+            ["date"] = "2026-12-12",
+            ["id"] = 5,
+            ["version"] = "1.0.2",
+        },
     }
 else
     profile = {
@@ -205,6 +236,37 @@ else
             ["id"] = 4,
             ["locale"] = "enUS",
             ["version"] = "1.0.1",
+        },
+        {
+            ["changes"] = {
+                {
+                    ["text"] = "The Inspector opens first after login or /reload. Use /foreverui design to start in Design mode.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "The Inspector checks a preview before adding it to Active elements. If a capture fails, your previous preview and measurements stay available.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "Choose Load preview to load the Blizzard module on demand. If a panel needs live game data, choose Open original, display the relevant content and select Back to Studio to retry.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "The Inspector can now preview panels such as Professions before WoW positions them, using their original sizes, anchors and child regions.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Catalog searches handle German umlauts correctly. Short queries no longer match every module through the shared Blizzard_ prefix.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Text labels and simple markers replace symbols that appeared as empty squares on some controls.",
+                    ["type"] = "fixed",
+                },
+            },
+            ["date"] = "2026-12-12",
+            ["id"] = 5,
+            ["version"] = "1.0.2",
         },
     }
 end

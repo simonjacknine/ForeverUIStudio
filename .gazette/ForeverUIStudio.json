@@ -1,6 +1,6 @@
 {
   "addon": "ForeverUIStudio",
-  "checksum": "46ed8532085b1f9fa6ad3a0f9c1adebfe44ff09e8b84a464045baf38102d847b",
+  "checksum": "63bbf422ba2d3c739f27649b642fe3c0455264f3f60e1ac15ae34059001306e5",
   "entries": [
     {
       "id": 1,
@@ -201,6 +201,74 @@
         "enUS": "d1e6ff8693c145b80fb58a20b921d68492274e53b92d32b642a088430af18d3f"
       },
       "version": "1.0.1"
+    },
+    {
+      "id": 5,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Nach dem Anmelden oder /reload öffnet sich zuerst der Inspektor. Mit /foreverui design startest du direkt im Design-Modus.",
+              "type": "improved"
+            },
+            {
+              "text": "Der Inspektor prüft die Vorschau, bevor er ein Element in die aktive Liste aufnimmt. Schlägt die Erfassung fehl, bleiben die bisherige Vorschau und ihre Messwerte erhalten.",
+              "type": "improved"
+            },
+            {
+              "text": "Mit „Vorschau laden“ lädst du das Blizzard-Modul bei Bedarf. Braucht ein Fenster aktuelle Spieldaten, wähle „Original öffnen“, rufe den passenden Inhalt auf und klicke für einen neuen Versuch auf „Zurück ins Studio“.",
+              "type": "improved"
+            },
+            {
+              "text": "Der Inspektor kann Fenster wie „Berufe“ bereits anzeigen, bevor WoW sie positioniert. Er nutzt dafür die Originalgrößen, Anker und Teilflächen.",
+              "type": "fixed"
+            },
+            {
+              "text": "Die Katalogsuche erkennt deutsche Umlaute korrekt. Kurze Suchbegriffe treffen nicht mehr über den gemeinsamen Präfix Blizzard_ auf jedes Modul zu.",
+              "type": "fixed"
+            },
+            {
+              "text": "Beschriftungen und einfache Markierungen ersetzen Symbole, die auf einigen Schaltflächen als leere Kästchen erschienen.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-12"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "The Inspector opens first after login or /reload. Use /foreverui design to start in Design mode.",
+              "type": "improved"
+            },
+            {
+              "text": "The Inspector checks a preview before adding it to Active elements. If a capture fails, your previous preview and measurements stay available.",
+              "type": "improved"
+            },
+            {
+              "text": "Choose Load preview to load the Blizzard module on demand. If a panel needs live game data, choose Open original, display the relevant content and select Back to Studio to retry.",
+              "type": "improved"
+            },
+            {
+              "text": "The Inspector can now preview panels such as Professions before WoW positions them, using their original sizes, anchors and child regions.",
+              "type": "fixed"
+            },
+            {
+              "text": "Catalog searches handle German umlauts correctly. Short queries no longer match every module through the shared Blizzard_ prefix.",
+              "type": "fixed"
+            },
+            {
+              "text": "Text labels and simple markers replace symbols that appeared as empty squares on some controls.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-12"
+        }
+      },
+      "sha256": {
+        "deDE": "511babe4044516e0b7a3183ce8995824a98a0f36b1a94f976ca07b42e5089802",
+        "enUS": "d27eb6474057ef2d5897e2f6a77d561d518edd551c61ce6101d3c67561a1bc28"
+      },
+      "version": "1.0.2"
     }
   ],
   "fallback": "enUS",
