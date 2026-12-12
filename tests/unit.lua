@@ -346,10 +346,18 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
                 foundInstalled = true
                 assert(r.version == provider.currentVersion)
             end
-            assert(type(r.date) == "string" and #r.date <= 48)
-            assert(type(r.headline) == "string" and #r.headline > 0 and #r.headline <= 160)
-            assert(type(r.markdown) == "string" and #r.markdown > 0 and #r.markdown <= 512 * 1024)
+            -- Imported notes retain all metadata. Changelog entries may be plain bullet lists.
+            if r.id <= 4 then assert(r.date and r.headline and r.markdown) end
+            assert(r.date == nil or (type(r.date) == "string" and #r.date <= 48))
+            assert(r.headline == nil or (type(r.headline) == "string" and #r.headline > 0 and #r.headline <= 160))
+            assert(r.markdown == nil or (type(r.markdown) == "string" and #r.markdown > 0 and #r.markdown <= 512 * 1024))
             assert(type(r.lines) == "table" and getmetatable(r.lines) == nil and #r.lines >= 1 and #r.lines <= 192)
+            if r.changes then
+                assert(#r.changes == #r.lines)
+                for j, change in ipairs(r.changes) do
+                    assert(change.text == r.lines[j] and r.markdown:find(change.text, 1, true))
+                end
+            end
             for j = 1, #r.lines do
                 local line = r.lines[j]
                 assert(type(line) == "string" and #line > 0 and #line <= 2048)
@@ -361,10 +369,8 @@ test("GazetteProvider complies with AddonGazette API v1 contract in both load or
         assert(all[2].id == 2 and all[2].version == "0.2.0")
         assert(all[3].id == 3 and all[3].version == "1.0.0")
         local typed = all[3]
-        assert(#typed.changes == #typed.lines)
         local kinds = {}
-        for i, change in ipairs(typed.changes) do
-            assert(change.text == typed.lines[i] and typed.markdown:find(change.text, 1, true))
+        for _, change in ipairs(typed.changes) do
             kinds[change.type] = true
         end
         assert(kinds.new and kinds.improved and kinds.fixed)
