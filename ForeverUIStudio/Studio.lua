@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 local G=S.geometry
 local verifiedBuilds={["71139"]=true,["71346"]=true}
 local defaultState={mode="inspect",item=1,variant=1,region=0,anchor=1,scale=1,measure=true,compare=false,hex="30343A",customFrame=""}
@@ -17,7 +18,7 @@ local page,pageLabel,pageSize=1,nil,6
 local syncingScale
 local scaleSlider,originalButton,returnPanel,updateActiveList,fit,resolutionLabel,menuOpacity
 local resolutions={
-    {label="Nativ"},
+    {label=L("Native")},
     {label="1080p",width=1920,height=1080},
     {label="1440p",width=2560,height=1440},
     {label="4K",width=3840,height=2160},
@@ -143,6 +144,9 @@ local function divider(parent,x,y,width)
     line:SetColorTexture(.25,.3,.38,.85)
     return line
 end
+
+local roleNames={texture=L("Texture"),font=L("Font"),statusbar=L("Status bar"),
+    cooldown=L("Cooldown"),nativeRenderer=L("Map renderer")}
 
 local function addMenuChoice(menu,text,isSelected,onPick)
     local pick=onPick
@@ -432,13 +436,13 @@ end
 local function updateSaveButton()
     if not saveButton or not S.storage then return end
     local count=S.storage.countProfiles()
-    saveButton:SetText(count>0 and ("In DB ("..count..")") or "In DB speichern")
+    saveButton:SetText(count>0 and (L("Saved (%d)"):format(count)) or L("Save to DB"))
 end
 
 local function unavailable(err)
     if scene then scene.root:Hide() end
     local key=currentKey()
-    if key then availability[key]="Nicht verfügbar" end
+    if key then availability[key]=L("Unavailable") end
     if not customSpec and active[state.item] then active[state.item].scene=nil end
     list()
     scene,profile=nil,nil
@@ -447,10 +451,10 @@ local function unavailable(err)
     overlay:clearHover()
     overlay:Hide()
     exportPanel:Hide()
-    message:SetText("Nicht verfügbar\n"..tostring(err))
+    message:SetText(L("Unavailable\n")..tostring(err))
     message:Show()
-    regionButton:SetText("Teilregion")
-    readout:SetText("Keine messbare Referenz")
+    regionButton:SetText(L("Region"))
+    readout:SetText(L("No measurable reference"))
 end
 
 refresh=function()
@@ -458,7 +462,7 @@ refresh=function()
     if scene.activeSlot and scene.activeSlot.hidden then
         overlay:Hide()
         if ui.details then profile=nil ui.details() end
-        readout:SetText("Auswahl ausgeblendet")
+        readout:SetText(L("Selection hidden"))
         profile=nil
         return
     end
@@ -479,10 +483,10 @@ refresh=function()
     if type(result)=="string" then
         profile=nil
         overlay:Hide()
-        message:SetText("Ressource wird geladen: "..result)
+        message:SetText(L("Loading resource: ")..result)
         message:Show()
         current.attempts=(current.attempts or 0)+1
-        if current.attempts>12 then unavailable("Ressource nicht geladen: "..result) return end
+        if current.attempts>12 then unavailable(L("Resource not loaded: ")..result) return end
         C_Timer.After(.25,function()
             if scene==current and window:IsShown() then later() end
         end)
@@ -496,17 +500,15 @@ refresh=function()
     if state.compare and S.compare then
         local cmp=S.compare(scene,profile,canvas,state.simulation)
         profile.comparison=cmp
-        if cmp and cmp.summary then
+        if cmp then
             compareRange=cmp.overlayPixelRange
-            compareSummary=cmp.summary
-        elseif cmp and cmp.reason then
-            compareSummary="Soll/Ist: "..cmp.reason
+            compareSummary=S.comparisonText(cmp)
         end
     end
     local area=profile.regions[state.region] or profile.reference
-    regionButton:SetText(area.id or "Gesamtes Element")
+    regionButton:SetText(area.id or L("Whole element"))
     local key=G.order[state.anchor]
-    anchorButton:SetText("Anker · "..key)
+    anchorButton:SetText(L("Anchor · ")..key)
     local raw=area.previewPx
     local b=area.pixelRange
     local notes=""
@@ -515,25 +517,25 @@ refresh=function()
         notes=("X: [%d, %d)   Y: [%d, %d)   ·   %d × %d px\n%s  (%.2f, %.2f) px"):format(
             b.left,b.right,b.top,b.bottom,b.width,b.height,key,p.x,p.y)
         if b.left<0 or b.top<0 or b.right>profile.previewResolution.width or b.bottom>profile.previewResolution.height then
-            notes=notes.."   ·   Vorschau beschnitten"
+            notes=notes..L("   ·   Preview clipped")
         end
     else
         local u=area.localUI
-        notes=("X: [%.2f, %.2f)   Y: [%.2f, %.2f) UI\nPixelkalibrierung: Nicht verifiziert"):format(
+        notes=L("X: [%.2f, %.2f)   Y: [%.2f, %.2f) UI\nPixel calibration: Unverified"):format(
             u.left,u.right,u.top,u.bottom)
     end
     if scene.partial and scene.sample and scene.sample.omissions then
-        notes=notes.."   ·   Fehlende Regionen: "..#scene.sample.omissions
+        notes=notes..L("   ·   Missing regions: ")..#scene.sample.omissions
     end
     if scene.sample.xpHiddenReason then
-        notes=notes.."   ·   "..scene.sample.xpHiddenReason
+        notes=notes.."   ·   "..S.displayText(scene.sample.xpHiddenReason)
     elseif scene.sample.example or scene.sample.xpSource=="Beispiel" then
-        notes=notes.."   ·   Beispielwerte"
+        notes=notes..L("   ·   Sample values")
     elseif scene.sample.reactionSource then
-        notes=notes.."   ·   Reaktionsfarbe als Beispiel"
+        notes=notes..L("   ·   Sample reaction color")
     end
     if scene.buildStatus then
-        notes=notes.."   ·   "..scene.buildStatus
+        notes=notes.."   ·   "..L("Unverified build (%s)"):format(profile.client.build)
     end
     if compareSummary then
         notes=notes.."   ·   "..compareSummary
@@ -543,11 +545,11 @@ refresh=function()
             end
         end
     end
-    local tail="Frame-/Textur-Bounds · Alpha-Kontur offen"
+    local tail=L("Frame/texture bounds · Alpha contour unverified")
     if statusNotice then tail=statusNotice.."   ·   "..tail end
-    if profile.clipped then tail="Beschnitten · Einpassen   ·   "..tail end
+    if profile.clipped then tail=L("Clipped · Fit to view   ·   ")..tail end
     readout:SetText(notes.."\n"..tail)
-    scaleLabel:SetText(("Vorschau %d %%   ·   UI-Skala %.3f"):format(math.floor(state.scale*100+.5),profile.globalUIScale))
+    scaleLabel:SetText(L("Preview %d %%   ·   UI scale %.3f"):format(math.floor(state.scale*100+.5),profile.globalUIScale))
     local overlayLevel=math.max(canvas:GetFrameLevel()+16,scene.frontLevel or 0)
     overlay:SetFrameLevel(overlayLevel)
     controls:SetFrameLevel(overlayLevel+10)
@@ -587,30 +589,30 @@ selectCard=function(forceRetry)
         if ui.details then ui.details() end
         list()
         overlay:Hide()
-        message:SetText("Element links auswählen und hinzufügen")
+        message:SetText(L("Select an element on the left to add it"))
         message:Show()
-        variantButton:SetText("Variante")
-        regionButton:SetText("Teilregion")
+        variantButton:SetText(L("Variant"))
+        regionButton:SetText(L("Region"))
         readout:SetText("")
         return
     end
     local key=item.id.."."..v.id
     if forceRetry then failures[key]=nil end
-    variantButton:SetText(item.catalog and "Frame und Quelldatei" or v.label)
+    variantButton:SetText(item.catalog and L("Frame and source file") or v.label)
     state.region,state.anchor=0,1
     availability[key]=nil
     list()
     local _,build,_,interface=GetBuildInfo()
     if WOW_PROJECT_ID~=18 or interface~=16001 then
-        unavailable("Quellenstand für diesen Client nicht belegt (Interface "..tostring(interface)..")")
+        unavailable(L("No verified sources for this client (Interface ")..tostring(interface)..")")
         return
     end
     local buildStatus=not verifiedBuilds[tostring(build)] and ("Unbestätigter Build ("..tostring(build)..")") or nil
-    if InCombatLockdown() then unavailable("Im Kampf pausiert") return end
+    if InCombatLockdown() then unavailable(L("Paused in combat")) return end
     if failures[key] then unavailable(failures[key]) return end
     for _,template in ipairs(item.templates) do
         if not C_XMLUtil.GetTemplateInfo(template) then
-            unavailable("Vorlage fehlt: "..template)
+            unavailable(L("Missing template: ")..template)
             return
         end
     end
@@ -631,7 +633,7 @@ selectCard=function(forceRetry)
         cache[key]=scene
     end
     if v.id=="modular" and #scene.parts==0 then
-        unavailable(scene.sample.xpHiddenReason or "Aktiviere ein ActionBar-Modul.")
+        unavailable(S.displayText(scene.sample.xpHiddenReason) or L("Enable an action bar module."))
         return
     end
     if slot then
@@ -677,7 +679,7 @@ restore=function()
     controls:Show()
     if controls:GetAlpha()==0 then menuOpacity:SetValue(0) end
     shot:SetText("Screenshot")
-    alphaShot:SetText("Alpha-Paar S/W")
+    alphaShot:SetText(L("B/W alpha pair"))
     if designUI and designUI.shot then designUI.shot:SetText("Screenshot") end
     later()
 end
@@ -709,7 +711,7 @@ local function captureScene()
     local function tick(n)
         if token~=capture or not window:IsShown() then return end
         if n>0 then
-            activeShotBtn:SetText("Aufnahme in "..n)
+            activeShotBtn:SetText(L("Capture in ")..n)
             C_Timer.After(1,function() tick(n-1) end)
         else
             controls:Hide()
@@ -725,12 +727,12 @@ local function captureAlphaPair()
     if scene then refresh() end
     if not profile then return end
     if profile.sample and profile.sample.dynamic then
-        statusNotice="Alpha-Paar gesperrt · aktive Cooldowns abwarten und neu vermessen"
+        statusNotice=L("Alpha pair unavailable · Wait for cooldowns to finish, then measure again")
         refresh()
         return
     end
     if profile.clipped or not profile.previewOriginPx.x then
-        statusNotice="Alpha-Paar gesperrt · Auswahl einpassen und kalibrieren"
+        statusNotice=L("Alpha pair unavailable · Fit and calibrate the selection first")
         refresh()
         return
     end
@@ -743,7 +745,7 @@ local function captureAlphaPair()
     local function tick(n)
         if token~=capture or not window:IsShown() then return end
         if n>0 then
-            alphaShot:SetText("Alpha S/W in "..n)
+            alphaShot:SetText(L("B/W alpha in ")..n)
             C_Timer.After(1,function() tick(n-1) end)
         else
             controls:Hide()
@@ -770,7 +772,7 @@ end
 
 local function pickFrameUnderCursor()
     if InCombatLockdown() then
-        statusNotice="Frame-Picker im Kampf gesperrt"
+        statusNotice=L("Frame picker unavailable in combat")
         if scene then refresh() end
         return
     end
@@ -781,12 +783,12 @@ local function pickFrameUnderCursor()
         pickerOverlay:SetSize(440,56)
         pickerOverlay:EnableMouse(true)
         color(pickerOverlay,.07,.09,.13,.96)
-        local title=at(label(pickerOverlay,"Ziel berühren · F8 auswählen · Esc abbrechen","GameFontNormalSmall"),12,8)
+        local title=at(label(pickerOverlay,L("Hover over a target · F8 to select · Esc to cancel"),"GameFontNormalSmall"),12,8)
         title:SetWidth(416)
-        pickerOverlay.info=at(label(pickerOverlay,"Unter Mauszeiger: –","GameFontHighlightSmall"),12,28)
+        pickerOverlay.info=at(label(pickerOverlay,L("Under cursor: –"),"GameFontHighlightSmall"),12,28)
         pickerOverlay.info:SetWidth(206)
-        button(pickerOverlay,"Auswählen",102,232,24,function() pickerOverlay.choose("LeftButton") end)
-        button(pickerOverlay,"Abbrechen",90,338,24,function()
+        button(pickerOverlay,L("Select"),102,232,24,function() pickerOverlay.choose("LeftButton") end)
+        button(pickerOverlay,L("Cancel"),90,338,24,function()
             pickerOverlay:Hide()
             window:Show()
         end)
@@ -811,7 +813,7 @@ local function pickFrameUnderCursor()
             target=o.target
             if target and target:IsForbidden() then o.target=nil target=nil end
             local labelName=target and ((target.GetName and target:GetName()) or (target.GetParentKey and target:GetParentKey()) or target:GetObjectType()) or "–"
-            o.info:SetText("Unter Mauszeiger: "..tostring(labelName))
+            o.info:SetText(L("Under cursor: ")..tostring(labelName))
         end)
         pickerOverlay.choose=function(btn)
             local o=pickerOverlay
@@ -850,7 +852,7 @@ end
 
 local function toggle(msg)
     local raw=tostring(msg or ""):match("^%s*(.-)%s*$")
-    if raw:lower()=="hier" then
+    if raw:lower()=="here" or raw:lower()=="hier" then
         if InCombatLockdown() then return end
         S.initializeCatalog()
         local ok,id=pcall(S.frameUnderMouse)
@@ -890,16 +892,16 @@ local function export(parent)
     f:SetSize(560,320)
     f:EnableMouse(true)
     color(f,.07,.08,.1)
-    f.title=at(label(f,"Skycoat JSON   ·   Strg+A / Strg+C"),12,12)
+    f.title=at(label(f,L("Skycoat JSON   ·   Ctrl+A / Ctrl+C")),12,12)
     local applyButton=studioButton(f)
     applyButton:SetSize(100,24)
     applyButton:SetPoint("TOPRIGHT",f,"TOPRIGHT",-110,-6)
-    applyButton:SetText("Importieren")
+    applyButton:SetText(L("Import"))
     applyButton:Hide()
     local closeButton=studioButton(f)
     closeButton:SetSize(90,24)
     closeButton:SetPoint("TOPRIGHT",f,"TOPRIGHT",-14,-6)
-    closeButton:SetText("Schließen")
+    closeButton:SetText(L("Close"))
     closeButton:SetScript("OnClick",function() f:Hide() end)
     local scroll=CreateFrame("ScrollFrame",nil,f,"UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT",12,-40)
@@ -930,7 +932,7 @@ local function export(parent)
     end
     function f:loadRaw(payload,heading)
         if not payload then return end
-        self.title:SetText(heading or "Skycoat JSON   ·   Strg+A / Strg+C")
+        self.title:SetText(heading or L("Skycoat JSON   ·   Ctrl+A / Ctrl+C"))
         applyButton:Hide()
         box.readOnly=true
         box.payload=payload
@@ -942,7 +944,7 @@ local function export(parent)
         box:HighlightText()
     end
     function f:openImport(heading,onApply)
-        self.title:SetText(heading or "Design JSON einfügen & importieren")
+        self.title:SetText(heading or L("Paste and import design JSON"))
         box.readOnly=false
         box.payload=nil
         box:SetText("")
@@ -968,17 +970,17 @@ list=function()
     if not search or not pageLabel then return end
     local matches=S.searchItems(search:GetText(),ui.filter)
     local item=not customSpec and S.items[state.item]
-    ui.favorite:SetText(item and S.favorite(item) and "✓ Favorit" or "Favorit")
+    ui.favorite:SetText(item and S.favorite(item) and L("✓ Favorite") or L("Favorite"))
     local pages=math.max(1,math.ceil(#matches/pageSize))
     page=math.max(1,math.min(page,pages))
-    pageLabel:SetText(("%d / %d · %d Treffer"):format(page,pages,#matches))
+    pageLabel:SetText(L("%d / %d · Results: %d"):format(page,pages,#matches))
     for line,b in ipairs(entries) do
         local i=matches[(page-1)*pageSize+line]
         b.item=i
         b:SetShown(i~=nil)
         if i then
             local item=S.items[i]
-            local status="  ·  "..(item.catalog and S.previewStatus(item) or availability[currentKey(i)] or "Nicht verifiziert")
+            local status="  ·  "..(item.catalog and S.previewStatus(item) or availability[currentKey(i)] or L("Unverified"))
             if b.stripe then
                 local chosen=not customSpec and i==state.item
                 b.stripe:SetShown(chosen or active[i]~=nil)
@@ -1002,7 +1004,7 @@ refreshDesign=function()
     if not ready() then
         designStage.root:Hide()
         overlay:Hide()
-        message:SetText(InCombatLockdown() and "Design-Modus im Kampf pausiert" or "Forever 16001 erforderlich")
+        message:SetText(InCombatLockdown() and L("Design mode paused in combat") or L("Requires Forever 16001"))
         message:Show()
         readout:SetText(message:GetText())
         readout:Show()
@@ -1011,7 +1013,7 @@ refreshDesign=function()
     designStage.root:Show()
     designStage:applyLayout()
     if not designDrag then designStage:checkpoint() end
-    designUI.magnet:SetText(designStage.magnet and "✓ Magnet" or "Magnet")
+    designUI.magnet:SetText(designStage.magnet and L("✓ Snap") or L("Snap"))
     local item,v=dCatalogItem()
     designUI.sourceBtn:SetText(item.label.." · "..(item.catalog and S.previewStatus(item) or v.label))
     designUI.favorite:SetText(S.favorite(item) and "✓ Fav." or "Fav.")
@@ -1021,27 +1023,27 @@ refreshDesign=function()
     designUI.extractBtn:SetWidth(modular and 162 or 242)
     if sel then
         designUI.layerBtn:SetText(("%s (%d)"):format(sel.id,#designStage.nodes))
-        local targetLabel=sel.anchor.targetNode=="canvas" and "Canvas"
+        local targetLabel=sel.anchor.targetNode=="canvas" and L("Canvas")
             or (sel.anchor.targetNode..(sel.anchor.targetPart and ("."..sel.anchor.targetPart) or ""))
-        designUI.targetBtn:SetText("Ziel: "..targetLabel)
-        designUI.myPointBtn:SetText("Ich: "..sel.anchor.point)
-        designUI.relPointBtn:SetText("Ziel: "..sel.anchor.relativePoint)
+        designUI.targetBtn:SetText(L("Target: ")..targetLabel)
+        designUI.myPointBtn:SetText(L("Self: ")..sel.anchor.point)
+        designUI.relPointBtn:SetText(L("Target: ")..sel.anchor.relativePoint)
         designUI.dxBox:SetText(tostring(sel.anchor.dx or 0))
         designUI.dyBox:SetText(tostring(sel.anchor.dy or 0))
     else
-        designUI.layerBtn:SetText(#designStage.nodes>0 and ("Baustein wählen ("..#designStage.nodes..")") or "Keine Bausteine")
-        designUI.targetBtn:SetText("Ziel: –")
-        designUI.myPointBtn:SetText("Ich: –")
-        designUI.relPointBtn:SetText("Ziel: –")
+        designUI.layerBtn:SetText(#designStage.nodes>0 and (L("Select a layer (%d)"):format(#designStage.nodes)) or L("No layers"))
+        designUI.targetBtn:SetText(L("Target: –"))
+        designUI.myPointBtn:SetText(L("Self: –"))
+        designUI.relPointBtn:SetText(L("Target: –"))
         designUI.dxBox:SetText("0")
         designUI.dyBox:SetText("0")
     end
-    designUI.snapBtn:SetText("Raster: "..(designStage.gridSnap>0 and (designStage.gridSnap.." UI") or "Aus"))
-    designUI.linksBtn:SetText((designStage.showLinks and "✓ " or "").."Linien/Gitter")
+    designUI.snapBtn:SetText(L("Grid: ")..(designStage.gridSnap>0 and (designStage.gridSnap.." UI") or L("Off")))
+    designUI.linksBtn:SetText((designStage.showLinks and "✓ " or "")..L("Links/grid"))
     local dCount=S.storage and S.storage.countDesigns() or 0
-    designUI.saveBtn:SetText(dCount>0 and ("In DB ("..dCount..")") or "In DB speichern")
+    designUI.saveBtn:SetText(dCount>0 and (L("Saved (%d)"):format(dCount)) or L("Save to DB"))
     if #designStage.nodes==0 then
-        message:SetText("Design-Modus\nFüge links Elemente oder einzelne Sub-Elemente hinzu und verbinde sie über ihre Anker.")
+        message:SetText(L("Design mode\nAdd elements or individual parts on the left, then connect their anchors."))
         message:Show()
     else
         message:Hide()
@@ -1060,14 +1062,14 @@ refreshDesign=function()
     end
     local summary
     if sel then
-        local targetTag=sel.anchor.targetNode=="canvas" and "Canvas"
+        local targetTag=sel.anchor.targetNode=="canvas" and L("Canvas")
             or (sel.anchor.targetNode..(sel.anchor.targetPart and ("."..sel.anchor.targetPart) or ""))
-        summary=("Design · %s  |  %s → %s:%s (%+.1f, %+.1f)  |  Skala %d%%  ·  Alpha %d%%"):format(
+        summary=L("Design · %s  |  %s → %s:%s (%+.1f, %+.1f)  |  Scale %d%%  ·  Alpha %d%%"):format(
             sel.id,sel.anchor.point,targetTag,sel.anchor.relativePoint,
             sel.anchor.dx or 0,sel.anchor.dy or 0,
             math.floor((sel.scale or 1)*100+.5),math.floor((sel.alpha or 1)*100+.5))
     else
-        summary=("Design-Modus · %d Bausteine"):format(#designStage.nodes)
+        summary=L("Design mode · Layers: %d"):format(#designStage.nodes)
     end
     if odata then
         local w,h=canvas:GetWidth()*canvas:GetEffectiveScale()*odata.baseUnitToPixels,
@@ -1075,7 +1077,7 @@ refreshDesign=function()
         for _,n in ipairs(odata.nodes) do
             local r=n.previewPx
             if r.left<0 or r.top<0 or r.right>w or r.bottom>h then
-                summary=summary.."   ·   Beschnitten: "..n.id
+                summary=summary..L("   ·   Clipped: ")..n.id
                 break
             end
         end
@@ -1084,7 +1086,7 @@ refreshDesign=function()
     for _,n in ipairs(designStage.nodes) do
         if n.scene.partial then missing=missing+#(n.scene.sample.omissions or {}) end
     end
-    if missing>0 then summary=summary.."   ·   Unvollständig ("..missing.." Auslassungen)" end
+    if missing>0 then summary=summary..L("   ·   Incomplete · Omissions: %d"):format(missing) end
     if designStatus then summary=summary.."\n"..designStatus end
     readout:SetText(summary)
     readout:Show()
@@ -1095,7 +1097,7 @@ local function runDesign(action)
     if not ready() then return end
     stopCanvasDrag()
     local ok,result=pcall(action)
-    designStatus=ok and result or ("Fehler · "..tostring(result))
+    designStatus=ok and result or (L("Error · ")..tostring(result))
     if ok then designUI.nameBox:SetText(designStage.name) end
     refreshDesign()
 end
@@ -1124,13 +1126,13 @@ local function buildDesignPanel(parentScroll,colW)
     end
 
     -- Design Section 1: Bausteine (Elemente & Sub-Elemente)
-    dSection("1 · Bausteine (Element / Sub-Element)")
-    at(label(dp,"Suche","GameFontHighlightSmall"),0,dy+5)
+    dSection(L("1 · Elements and parts"))
+    at(label(dp,L("Search"),"GameFontHighlightSmall"),0,dy+5)
     local query=edit(dp,colW-138,45,dy)
     local sourcePage=1
     local function resetSources() sourcePage=1 end
     query:SetScript("OnTextChanged",resetSources)
-    button(dp,"Alle",86,colW-86,dy,function(owner)
+    button(dp,L("All"),86,colW-86,dy,function(owner)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             for i,name in ipairs(S.filters) do
                 addMenuChoice(menu,name,function() return ui.designFilter==i end,function()
@@ -1140,21 +1142,21 @@ local function buildDesignPanel(parentScroll,colW)
         end)
     end)
     dy=dy+26
-    designUI.sourceBtn=button(dp,"Quelle wählen",colW-58,0,dy,function(owner)
+    designUI.sourceBtn=button(dp,L("Select source"),colW-58,0,dy,function(owner)
         local found=S.searchItems(query:GetText(),ui.designFilter)
         local perPage=18
         local pages=math.max(1,math.ceil(#found/perPage))
         sourcePage=math.min(pages,sourcePage)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
-            if #found==0 then menu:CreateButton("Keine Treffer",function() end) end
+            if #found==0 then menu:CreateButton(L("No results"),function() end) end
             local function change(delta)
                 sourcePage=sourcePage+delta
                 C_Timer.After(0,function() if owner:IsVisible() then owner:Click() end end)
             end
-            if sourcePage>1 then menu:CreateButton("‹ Zurück",function() change(-1) end) end
+            if sourcePage>1 then menu:CreateButton(L("‹ Back"),function() change(-1) end) end
             if sourcePage<pages then
-                menu:CreateButton(("Weiter ›   %d / %d"):format(sourcePage,pages),function() change(1) end)
+                menu:CreateButton(L("Next ›   %d / %d"):format(sourcePage,pages),function() change(1) end)
             end
             for j=(sourcePage-1)*perPage+1,math.min(#found,sourcePage*perPage) do
                 local ii=found[j]
@@ -1179,22 +1181,22 @@ local function buildDesignPanel(parentScroll,colW)
         local slot=active[designCatalog.item]
         if v.id=="modular" then return S.copyActionModules(slot and slot.modules) end
     end
-    button(dp,"+ Element",118,0,dy,function()
+    button(dp,L("+ Element"),118,0,dy,function()
         if not designStage or not ready() then return end
         local item,v=dCatalogItem()
         local ok,res=pcall(function()
             return designStage:addNode({itemId=item.id,variantId=v.id,modules=sourceModules(v)})
         end)
-        designStatus=ok and ("Element hinzugefügt: "..res.id) or ("Fehler: "..tostring(res))
+        designStatus=ok and (L("Element added: ")..res.id) or (L("Error: ")..tostring(res))
         refreshDesign()
     end)
-    button(dp,"+ Sub-Element",118,124,dy,function(owner)
+    button(dp,L("+ Part"),118,124,dy,function(owner)
         if not designStage then return end
         local item,v=dCatalogItem()
         local flags=sourceModules(v)
         local subs,err=designStage:listSubElements(item.id,v.id,flags)
         if #subs==0 then
-            designStatus=tostring(err or "Keine lesbaren Teilregionen")
+            designStatus=tostring(err or L("No readable regions"))
             refreshDesign()
             return
         end
@@ -1202,37 +1204,37 @@ local function buildDesignPanel(parentScroll,colW)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
             for _,sub in ipairs(subs) do
-                addMenuChoice(menu,sub.id.." ("..sub.role..")",function() return false end,function()
+                addMenuChoice(menu,sub.id.." ("..(roleNames[sub.role] or sub.role)..")",function() return false end,function()
                     local ok,res=pcall(function()
                         return designStage:addNode({itemId=item.id,variantId=v.id,subElement=sub.id,modules=flags})
                     end)
-                    designStatus=ok and ("Sub-Element hinzugefügt: "..res.id) or ("Fehler: "..tostring(res))
+                    designStatus=ok and (L("Part added: ")..res.id) or (L("Error: ")..tostring(res))
                     refreshDesign()
                 end)
             end
         end)
     end)
     dy=dy+28
-    designUI.extractBtn=button(dp,"Sub-Element auskoppeln",colW,0,dy,function(owner)
+    designUI.extractBtn=button(dp,L("Detach part"),colW,0,dy,function(owner)
         local sel=designStage and designStage:getSelected()
         if not sel or sel.source.subElement then
-            designStatus="Wähle zuerst ein Gesamtelement zum Auskoppeln"
+            designStatus=L("Select a whole element before detaching a part")
             refreshDesign()
             return
         end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
             for _,part in ipairs(sel.visibleParts or {}) do
-                addMenuChoice(menu,part.id.." ("..part.role..")",function() return false end,function()
+                addMenuChoice(menu,part.id.." ("..(roleNames[part.role] or part.role)..")",function() return false end,function()
                     runDesign(function()
                         local created=assert(designStage:extractSubElement(sel.id,part.id,true))
-                        return "Ausgekoppelt: "..created.id
+                        return L("Detached: ")..created.id
                     end)
                 end)
             end
         end)
     end)
-    designUI.modules=button(dp,"Module",76,colW-76,dy,function(owner)
+    designUI.modules=button(dp,L("Modules"),76,colW-76,dy,function(owner)
         local sel=designStage:getSelected()
         if not sel or not sel.source.modules then return end
         local id=sel.id
@@ -1248,16 +1250,16 @@ local function buildDesignPanel(parentScroll,colW)
                         local flags=S.copyActionModules(designStage.byId[id].source.modules)
                         flags[key]=not flags[key]
                         designStage:setActionModules(id,flags)
-                        return "Aktionsleiste aktualisiert"
+                        return L("Action bar updated")
                     end)
                 end)
             end
         end)
     end)
     dy=dy+28
-    at(label(dp,"Aktive Ebenen / Auswahl","GameFontHighlightSmall"),0,dy)
+    at(label(dp,L("Active layers / selection"),"GameFontHighlightSmall"),0,dy)
     dy=dy+15
-    designUI.layerBtn=button(dp,"Keine Bausteine",colW,0,dy,function(owner)
+    designUI.layerBtn=button(dp,L("No layers"),colW,0,dy,function(owner)
         if not designStage or #designStage.nodes==0 then return end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
@@ -1271,11 +1273,11 @@ local function buildDesignPanel(parentScroll,colW)
         end)
     end)
     dy=dy+28
-    button(dp,"Gruppieren / lösen",154,0,dy,function()
+    button(dp,L("Group / ungroup"),154,0,dy,function()
         designStatus=designStage:groupSelection()
         refreshDesign()
     end)
-    button(dp,"Sichtbar",84,158,dy,function()
+    button(dp,L("Visible"),84,158,dy,function()
         local selected=designStage:getSelected()
         if selected then
             local show=not selected.visible
@@ -1284,28 +1286,28 @@ local function buildDesignPanel(parentScroll,colW)
         end
     end)
     dy=dy+28
-    at(label(dp,"Strg + Klick · Mehrfachauswahl","GameFontHighlightSmall"),0,dy)
+    at(label(dp,L("Ctrl + click · Select multiple layers"),"GameFontHighlightSmall"),0,dy)
     dy=dy+20
 
     -- Design Section 2: Verbindung (Anker-Graph)
-    dSection("2 · Verbindung (Anker-Graph)")
-    designUI.targetBtn=button(dp,"Ziel: Canvas",colW,0,dy,function(owner)
+    dSection(L("2 · Connections and anchors"))
+    designUI.targetBtn=button(dp,L("Target: Canvas"),colW,0,dy,function(owner)
         local sel=designStage and designStage:getSelected()
         if not sel then return end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
-            addMenuChoice(menu,"Canvas (Frei)",function() return sel.anchor.targetNode=="canvas" end,function()
+            addMenuChoice(menu,L("Canvas (free)"),function() return sel.anchor.targetNode=="canvas" end,function()
                 designStage:unlinkToCanvas(sel.id)
-                designStatus="Verbindung zu Canvas gelöst"
+                designStatus=L("Attached to canvas")
                 refreshDesign()
             end)
             for _,other in ipairs(designStage.nodes) do
                 if other.id~=sel.id and not designStage:wouldCreateCycle(sel.id,other.id) then
-                    addMenuChoice(menu,"Element: "..other.id,
+                    addMenuChoice(menu,L("Element: ")..other.id,
                         function() return sel.anchor.targetNode==other.id and not sel.anchor.targetPart end,
                         function()
                             local ok,err=designStage:connect(sel.id,sel.anchor.point,other.id,nil,sel.anchor.relativePoint,0,0)
-                            designStatus=ok and ("Verbunden mit "..other.id) or tostring(err)
+                            designStatus=ok and (L("Connected to ")..other.id) or tostring(err)
                             refreshDesign()
                         end)
                     if not other.source.subElement then
@@ -1314,7 +1316,7 @@ local function buildDesignPanel(parentScroll,colW)
                                 function() return sel.anchor.targetNode==other.id and sel.anchor.targetPart==part.id end,
                                 function()
                                     local ok,err=designStage:connect(sel.id,sel.anchor.point,other.id,part.id,sel.anchor.relativePoint,0,0)
-                                    designStatus=ok and ("Verbunden mit "..other.id.."."..part.id) or tostring(err)
+                                    designStatus=ok and (L("Connected to ")..other.id.."."..part.id) or tostring(err)
                                     refreshDesign()
                                 end)
                         end
@@ -1324,7 +1326,7 @@ local function buildDesignPanel(parentScroll,colW)
         end)
     end)
     dy=dy+28
-    designUI.myPointBtn=button(dp,"Ich: CENTER",118,0,dy,function(owner)
+    designUI.myPointBtn=button(dp,L("Self: CENTER"),118,0,dy,function(owner)
         local sel=designStage and designStage:getSelected()
         if not sel then return end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
@@ -1336,7 +1338,7 @@ local function buildDesignPanel(parentScroll,colW)
             end
         end)
     end)
-    designUI.relPointBtn=button(dp,"Ziel: CENTER",118,124,dy,function(owner)
+    designUI.relPointBtn=button(dp,L("Target: CENTER"),118,124,dy,function(owner)
         local sel=designStage and designStage:getSelected()
         if not sel then return end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
@@ -1371,17 +1373,17 @@ local function buildDesignPanel(parentScroll,colW)
     button(dp,"↑",56,122,dy,function() local s=designStage:getSelected() if s then designStage:nudge(s.id,0,4) refreshDesign() end end)
     button(dp,"↓",56,184,dy,function() local s=designStage:getSelected() if s then designStage:nudge(s.id,0,-4) refreshDesign() end end)
     dy=dy+28
-    button(dp,"Verbindung lösen",colW,0,dy,function()
+    button(dp,L("Disconnect"),colW,0,dy,function()
         local s=designStage and designStage:getSelected()
         if not s then return end
         designStage:unlinkToCanvas(s.id)
-        designStatus="Vom Ziel gelöst (Position erhalten)"
+        designStatus=L("Disconnected from target, position preserved")
         refreshDesign()
     end)
     dy=dy+30
 
     -- Design Section 3: Transform & Ebenen
-    dSection("3 · Transform & Ebenen")
+    dSection(L("3 · Transform and layers"))
     for i,pct in ipairs({50,75,100,125,150}) do
         button(dp,pct.."%",46,(i-1)*49,dy,function()
             local s=designStage and designStage:getSelected()
@@ -1396,23 +1398,23 @@ local function buildDesignPanel(parentScroll,colW)
         end)
     end
     dy=dy+28
-    button(dp,"Vor",56,0,dy,function() local s=designStage:getSelected() if s then designStage:moveOrder(s.id,1) refreshDesign() end end)
-    button(dp,"Zurück",58,60,dy,function() local s=designStage:getSelected() if s then designStage:moveOrder(s.id,-1) refreshDesign() end end)
-    button(dp,"Dupliz.",60,122,dy,function()
+    button(dp,L("Raise"),56,0,dy,function() local s=designStage:getSelected() if s then designStage:moveOrder(s.id,1) refreshDesign() end end)
+    button(dp,L("Lower"),58,60,dy,function() local s=designStage:getSelected() if s then designStage:moveOrder(s.id,-1) refreshDesign() end end)
+    button(dp,L("Copy"),60,122,dy,function()
         local s=designStage:getSelected()
         if s then
             runDesign(function()
                 local dup=assert(designStage:duplicate(s.id))
-                return "Dupliziert: "..dup.id
+                return L("Duplicated: ")..dup.id
             end)
         end
     end)
-    button(dp,"Lösch.",56,186,dy,function()
+    button(dp,L("Delete"),56,186,dy,function()
         local s=designStage:getSelected()
-        if s then designStage:remove(s.id) designStatus="Element entfernt" refreshDesign() end
+        if s then designStage:remove(s.id) designStatus=L("Element removed") refreshDesign() end
     end)
     dy=dy+28
-    designUI.snapBtn=button(dp,"Raster: Aus",118,0,dy,function()
+    designUI.snapBtn=button(dp,L("Grid: Off"),118,0,dy,function()
         local order={0,4,8,16}
         local nextSnap=order[1]
         for i,v in ipairs(order) do
@@ -1421,62 +1423,62 @@ local function buildDesignPanel(parentScroll,colW)
         designStage.gridSnap=nextSnap
         refreshDesign()
     end)
-    designUI.linksBtn=button(dp,"✓ Linien/Gitter",118,124,dy,function()
+    designUI.linksBtn=button(dp,L("✓ Links/grid"),118,124,dy,function()
         designStage.showLinks=not designStage.showLinks
         refreshDesign()
     end)
     dy=dy+30
 
-    designUI.magnet=button(dp,"Magnet",colW,0,dy,function()
+    designUI.magnet=button(dp,L("Snap"),colW,0,dy,function()
         designStage.magnet=not designStage.magnet
         refreshDesign()
     end)
     dy=dy+28
     -- Design Section 4: Bühne & Aufnahme
-    dSection("4 · Bühne & Aufnahme")
+    dSection(L("4 · Canvas and capture"))
     for i,value in ipairs({"000000","FFFFFF","808080","00FF00","FF00FF"}) do
-        swatch(dp,({"Schw.","Weiß","Grau","Grün","Mag."})[i],(i-1)*49,dy,value,function() updateColor(value) end)
+        swatch(dp,({L("Black"),L("White"),L("Gray"),L("Green"),L("Magenta")})[i],(i-1)*49,dy,value,function() updateColor(value) end)
     end
     dy=dy+28
     designUI.shot=button(dp,"Screenshot",118,0,dy,captureScene)
-    button(dp,"Entwurf laden",118,0,dy,function()
+    button(dp,L("Load draft"),118,0,dy,function()
         runDesign(function()
             local draft=S.storage.db().draft
-            if not draft then return "Kein Zwischenstand vorhanden" end
+            if not draft then return L("No draft available") end
             designStage:importJSON(draft)
-            return "Entwurf wiederhergestellt"
+            return L("Draft restored")
         end)
     end)
-    button(dp,"Bühne leeren",118,124,dy,function()
+    button(dp,L("Clear canvas"),118,124,dy,function()
         designStage:clear()
-        designStatus="Bühne geleert"
+        designStatus=L("Canvas cleared")
         refreshDesign()
     end)
     dy=dy+30
 
     -- Design Section 5: Layout-Speicher & Export
-    dSection("5 · Layout-Speicher & Export")
-    at(label(dp,"Layout-Name","GameFontHighlightSmall"),0,dy+4)
+    dSection(L("5 · Layouts and export"))
+    at(label(dp,L("Layout name"),"GameFontHighlightSmall"),0,dy+4)
     designUI.nameBox=edit(dp,154,88,dy)
-    designUI.nameBox:SetText(designStage and designStage.name or "Mein HUD-Layout")
+    designUI.nameBox:SetText(designStage and designStage.name or L("My HUD layout"))
     designUI.nameBox:SetScript("OnEnterPressed",function(o)
         o:ClearFocus()
         if designStage then designStage.name=o:GetText() refreshDesign() end
     end)
     dy=dy+28
-    designUI.saveBtn=button(dp,"In DB speichern",118,0,dy,function()
+    designUI.saveBtn=button(dp,L("Save to DB"),118,0,dy,function()
         if not designStage or not S.storage then return end
         designStage.name=designUI.nameBox:GetText()
         local entry=S.storage.saveDesign(designStage)
-        designStatus=("Layout gespeichert: %s (%d Bausteine)"):format(entry.designName,entry.nodeCount)
+        designStatus=L("Layout saved: %s · Layers: %d"):format(entry.designName,entry.nodeCount)
         refreshDesign()
     end)
-    button(dp,"Layout laden",118,124,dy,function(owner)
+    button(dp,L("Load layout"),118,124,dy,function(owner)
         if not S.storage then return end
         local names=S.storage.listDesigns()
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if #names==0 then
-                addMenuChoice(menu,"Keine gespeicherten Layouts",function() return false end,function() end)
+                addMenuChoice(menu,L("No saved layouts"),function() return false end,function() end)
                 return
             end
             for _,dName in ipairs(names) do
@@ -1484,7 +1486,7 @@ local function buildDesignPanel(parentScroll,colW)
                     local rec=S.storage.loadDesign(dName)
                     if rec and rec.json then
                         local ok,res=pcall(function() return designStage:importJSON(rec.json) end)
-                        designStatus=ok and ("Layout geladen: "..dName.." ("..res.." Bausteine)") or ("Fehler: "..tostring(res))
+                        designStatus=ok and (L("Layout loaded: %s · Layers: %d"):format(dName,res)) or (L("Error: ")..tostring(res))
                         designUI.nameBox:SetText(designStage.name)
                         refreshDesign()
                     end
@@ -1496,58 +1498,58 @@ local function buildDesignPanel(parentScroll,colW)
     designUI.json=button(dp,"Design JSON",118,0,dy,function()
         if not designStage then return end
         designStage.name=designUI.nameBox:GetText()
-        exportPanel:loadRaw(designStage:exportJSON(true),"Design JSON ("..designStage.name..")   ·   Strg+A / Strg+C")
+        exportPanel:loadRaw(designStage:exportJSON(true),L("Design JSON (%s)   ·   Ctrl+A / Ctrl+C"):format(designStage.name))
     end)
-    button(dp,"Kopie sichern",118,0,dy,function()
-        local base=designUI.nameBox:GetText().." · Kopie "
+    button(dp,L("Save a copy"),118,0,dy,function()
+        local base=designUI.nameBox:GetText()..L(" · Copy ")
         local index=1
         while S.storage.loadDesign(base..index) do index=index+1 end
         designStage.name=base..index
         designUI.nameBox:SetText(designStage.name)
         S.storage.saveDesign(designStage)
-        designStatus="Kopie gespeichert"
+        designStatus=L("Copy saved")
         refreshDesign()
     end)
-    button(dp,"Lua-Code",118,124,dy,function()
+    button(dp,L("Lua code"),118,124,dy,function()
         if not designStage then return end
         designStage.name=designUI.nameBox:GetText()
-        exportPanel:loadRaw(designStage:exportLua(),"WoW Lua-Layout ("..designStage.name..")   ·   Strg+A / Strg+C")
+        exportPanel:loadRaw(designStage:exportLua(),L("WoW Lua layout (%s)   ·   Ctrl+A / Ctrl+C"):format(designStage.name))
     end)
     dy=dy+28
-    button(dp,"JSON importieren",colW,0,dy,function()
+    button(dp,L("Import JSON"),colW,0,dy,function()
         if not designStage then return end
-        exportPanel:openImport("Design JSON einfügen & importieren",function(text)
+        exportPanel:openImport(L("Paste and import design JSON"),function(text)
             local ok,res=pcall(function() return designStage:importJSON(text) end)
             if ok then
                 exportPanel:Hide()
                 designUI.nameBox:SetText(designStage.name)
-                designStatus="Import erfolgreich ("..res.." Bausteine)"
+                designStatus=L("Import successful · Layers: %d"):format(res)
             else
-                designStatus="Import fehlgeschlagen: "..tostring(res)
+                designStatus=L("Import failed: ")..tostring(res)
             end
             refreshDesign()
         end)
     end)
     dy=dy+30
-    button(dp,"Layout vergleichen",colW,0,dy,function(owner)
+    button(dp,L("Compare layouts"),colW,0,dy,function(owner)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
             for _,name in ipairs(S.storage.listDesigns()) do
                 menu:CreateButton(name,function()
-                    exportPanel:loadRaw(designStage:compareSaved(S.storage.loadDesign(name).json),"Abweichungen zu "..name)
+                    exportPanel:loadRaw(designStage:compareSaved(S.storage.loadDesign(name).json),L("Differences from ")..name)
                 end)
             end
         end)
     end)
     dy=dy+30
-    dSection("6 · Eigene Komponenten")
+    dSection(L("6 · Custom components"))
     local componentName=edit(dp,colW-8,4,dy)
-    componentName:SetText("Meine Komponente")
+    componentName:SetText(L("My component"))
     dy=dy+28
-    button(dp,"Auswahl sichern",122,0,dy,function()
+    button(dp,L("Save selection"),122,0,dy,function()
         runDesign(function() return designStage:saveComponent(componentName:GetText()) end)
     end)
-    button(dp,"Einfügen",116,126,dy,function(owner)
+    button(dp,L("Insert"),116,126,dy,function(owner)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
             for _,name in ipairs(designStage:componentNames()) do
@@ -1563,7 +1565,7 @@ local function buildDesignPanel(parentScroll,colW)
 end
 
 local function buildInspectSources(panel,colW,y)
-    ui.filterButton=button(panel,"Alle",105,0,y,function(owner)
+    ui.filterButton=button(panel,L("All"),105,0,y,function(owner)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             for i,name in ipairs(S.filters) do
                 addMenuChoice(menu,name,function() return ui.filter==i end,function()
@@ -1572,7 +1574,7 @@ local function buildInspectSources(panel,colW,y)
             end
         end)
     end)
-    ui.favorite=button(panel,"Favorit",76,108,y,function()
+    ui.favorite=button(panel,L("Favorite"),76,108,y,function()
         if not customSpec and state.item then S.favorite(S.items[state.item],true) list() end
     end)
     button(panel,"Solo",55,187,y,function(owner)
@@ -1585,7 +1587,7 @@ local function buildInspectSources(panel,colW,y)
     local listWrap=CreateFrame("Frame",nil,panel)
     at(listWrap,0,y)
     listWrap:SetSize(colW,26+pageSize*24+27)
-    at(label(listWrap,"Suche","GameFontHighlightSmall"),0,4)
+    at(label(listWrap,L("Search"),"GameFontHighlightSmall"),0,4)
     search=edit(listWrap,colW-48,48,0)
     search:SetScript("OnTextChanged",function() page=1 list() end)
     for line=1,pageSize do
@@ -1601,14 +1603,14 @@ local function buildInspectSources(panel,colW,y)
     button(listWrap,"›",30,colW-30,26+pageSize*24,function() page=page+1 list() end)
     pageLabel=at(label(listWrap,"","GameFontHighlightSmall"),44,30+pageSize*24)
     y=y+26+pageSize*24+29
-    at(label(panel,"Variante","GameFontHighlightSmall"),0,y)
+    at(label(panel,L("Variant"),"GameFontHighlightSmall"),0,y)
     y=y+15
     variantButton=button(panel,"",colW,0,y,function(owner)
         if customSpec then return end
         local item,v=activeItemVariant()
         if not item then return end
         if item.catalog then
-            exportPanel:loadRaw(item.native.." · "..S.previewStatus(item).."\n"..item.sources.frameXML,"FrameXML-Quelle · Strg+A / Strg+C")
+            exportPanel:loadRaw(item.native.." · "..S.previewStatus(item).."\n"..item.sources.frameXML,L("FrameXML source · Ctrl+A / Ctrl+C"))
             return
         end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
@@ -1634,18 +1636,18 @@ local function buildInspectSources(panel,colW,y)
         end)
     end)
     y=y+28
-    originalButton=button(panel,"Original im Spiel",colW,0,y,function()
+    originalButton=button(panel,L("In-game original"),colW,0,y,function()
         if InCombatLockdown() then return end
         local item=activeItemVariant()
         if not item or not item.catalog then return end
         local ok,visible=pcall(S.openCatalogOriginal,item)
         if not ok then message:SetText(tostring(visible)) message:Show() return end
-        returnPanel.caption:SetText(visible and item.label or ("Im Spiel öffnen: "..item.label))
+        returnPanel.caption:SetText(visible and item.label or (L("Open in game: ")..item.label))
         window:Hide()
         returnPanel:Show()
     end)
     y=y+28
-    local activeTitle=at(label(panel,"Aktive Elemente","GameFontNormalSmall"),0,y+2)
+    local activeTitle=at(label(panel,L("Active elements"),"GameFontNormalSmall"),0,y+2)
     y=y+18
     local activeScroll=CreateFrame("ScrollFrame",nil,panel,"UIPanelScrollFrameTemplate")
     at(activeScroll,0,y)
@@ -1653,7 +1655,7 @@ local function buildInspectSources(panel,colW,y)
     local activeContent=CreateFrame("Frame",nil,activeScroll)
     activeContent:SetSize(colW-26,78)
     activeScroll:SetScrollChild(activeContent)
-    local empty=at(label(activeContent,"Keine aktiven Elemente","GameFontHighlightSmall"),4,4)
+    local empty=at(label(activeContent,L("No active elements"),"GameFontHighlightSmall"),4,4)
     local rows={}
     updateActiveList=function()
         local order={}
@@ -1677,7 +1679,7 @@ local function buildInspectSources(panel,colW,y)
                 row.lock=button(row,"",28,158,0,function()
                     local slot=active[row.item]
                     slot.locked=not slot.locked
-                    statusNotice=slot.locked and "Position und Skala gesperrt" or nil
+                    statusNotice=slot.locked and L("Position and scale locked") or nil
                     updateActiveList()
                     later()
                 end)
@@ -1686,27 +1688,27 @@ local function buildInspectSources(panel,colW,y)
             end
             row.item=i
             row.eye:SetText(active[i].hidden and "–" or "◉")
-            row.lock:SetText(active[i].locked and "Fix" or "↔")
+            row.lock:SetText(active[i].locked and L("Pin") or "↔")
             row.select:SetText((not customSpec and i==state.item and "› " or "")..S.items[i].label)
             row:Show()
         end
         for line=#order+1,#rows do rows[line]:Hide() end
         empty:SetShown(#order==0)
-        activeTitle:SetText("Aktive Elemente ("..#order..")")
+        activeTitle:SetText(L("Active elements (%d)"):format(#order))
         local h=math.max(78,#order*26)
         activeContent:SetHeight(h)
         if activeScroll.UpdateScrollChildRect then activeScroll:UpdateScrollChildRect() end
         activeScroll:SetVerticalScroll(math.min(activeScroll:GetVerticalScroll(),h-78))
     end
     y=y+84
-    at(label(panel,"Freier Frame (Name oder Picker)","GameFontHighlightSmall"),0,y)
+    at(label(panel,L("Custom frame (name or picker)"),"GameFontHighlightSmall"),0,y)
     y=y+15
     customInput=edit(panel,colW-64,0,y)
     customInput:SetText(state.customFrame or "")
     customInput:SetScript("OnEnterPressed",function(o) o:ClearFocus() inspectFrame(o:GetText(),nil) end)
-    button(panel,"Laden",58,colW-58,y-1,function() inspectFrame(customInput:GetText(),nil) end)
+    button(panel,L("Load"),58,colW-58,y-1,function() inspectFrame(customInput:GetText(),nil) end)
     y=y+28
-    button(panel,"Vorlagen",118,0,y,function(owner)
+    button(panel,L("Presets"),118,0,y,function(owner)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             for _,frameName in ipairs(S.customPresets) do
                 addMenuChoice(menu,frameName,function() return customSpec and customSpec.item.native==frameName end,
@@ -1714,7 +1716,7 @@ local function buildInspectSources(panel,colW,y)
             end
         end)
     end)
-    button(panel,"Picken",118,124,y,pickFrameUnderCursor)
+    button(panel,L("Pick"),118,124,y,pickFrameUnderCursor)
     y=y+30
 
     return y
@@ -1741,12 +1743,12 @@ local function buildDisplayOptions(panel,colW,y)
         y=y+40
         return control
     end
-    menuOpacity=opacitySlider("Menütransparenz",function(a)
+    menuOpacity=opacitySlider(L("Menu transparency"),function(a)
         controls:SetAlpha(a)
         if a==0 and ui.reveal and not guiHidden then toggleGUI() end
     end)
-    opacitySlider("Hintergrundtransparenz",function(a) window.back:SetAlpha(a) end)
-    resolutionLabel=at(label(panel,"Auflösung · Nativ","GameFontNormalSmall"),0,y)
+    opacitySlider(L("Background transparency"),function(a) window.back:SetAlpha(a) end)
+    resolutionLabel=at(label(panel,L("Resolution · Native"),"GameFontNormalSmall"),0,y)
     y=y+17
     for i,mode in ipairs(resolutions) do
         button(panel,mode.label,58,(i-1)*60,y,function()
@@ -1754,7 +1756,7 @@ local function buildDisplayOptions(panel,colW,y)
             exportPanel:Hide()
             state.simulation=mode.width and mode or nil
             local size=mode.width and (" · %d × %d"):format(mode.width,mode.height) or ""
-            resolutionLabel:SetText("Auflösung · "..mode.label..size)
+            resolutionLabel:SetText(L("Resolution · ")..mode.label..size)
             fit()
         end)
     end
@@ -1778,12 +1780,12 @@ local function buildInspectPanel(parentScroll,colW)
     end
 
     -- Section 1: Quelle & Element
-    section("1 · Quelle & Element")
+    section(L("1 · Source and element"))
     y=buildInspectSources(panel,colW,y)
 
     -- Section 2: Ansicht & Hintergrund
-    section("2 · Ansicht & Hintergrund")
-    scaleLabel=at(label(panel,"Skalierung","GameFontHighlightSmall"),0,y)
+    section(L("2 · View and background"))
+    scaleLabel=at(label(panel,L("Scale"),"GameFontHighlightSmall"),0,y)
     y=y+18
     local slider=CreateFrame("Slider",nil,panel,"UISliderTemplate")
     slider:SetSize(colW-12,16)
@@ -1815,47 +1817,47 @@ local function buildInspectPanel(parentScroll,colW)
         button(panel,tostring(pct),39,(i-1)*40,y,function() slider:SetValue(pct/100) end)
     end
     y=y+32
-    at(label(panel,"Hintergrund · RGB","GameFontHighlightSmall"),0,y+4)
+    at(label(panel,L("Background · RGB"),"GameFontHighlightSmall"),0,y+4)
     hex=edit(panel,88,colW-88,y)
     hex:SetMaxLetters(9)
     hex:SetScript("OnEnterPressed",function(o) updateColor(o:GetText()) o:ClearFocus() end)
     y=y+28
     for i,value in ipairs({"000000","FFFFFF","808080","00FF00","FF00FF"}) do
-        swatch(panel,({"Schw.","Weiß","Grau","Grün","Mag."})[i],(i-1)*49,y,value,function() updateColor(value) end)
+        swatch(panel,({L("Black"),L("White"),L("Gray"),L("Green"),L("Magenta")})[i],(i-1)*49,y,value,function() updateColor(value) end)
     end
     updateColor(state.hex,true)
     y=y+30
     y=buildDisplayOptions(panel,colW,y)
 
     -- Section 3: Vermessung & Abgleich
-    section("3 · Vermessung & Abgleich")
+    section(L("3 · Measurement and comparison"))
     measureButton=button(panel,"",118,0,y,function()
         state.measure=not state.measure
-        measureButton:SetText((state.measure and "✓ " or "").."Pixelmessung")
+        measureButton:SetText((state.measure and "✓ " or "")..L("Pixel ruler"))
         persistSettings()
         later()
     end)
-    measureButton:SetText((state.measure and "✓ " or "").."Pixelmessung")
+    measureButton:SetText((state.measure and "✓ " or "")..L("Pixel ruler"))
     compareButton=button(panel,"",118,124,y,function()
         state.compare=not state.compare
-        compareButton:SetText((state.compare and "✓ " or "").."Soll/Ist")
+        compareButton:SetText((state.compare and "✓ " or "")..L("Compare"))
         persistSettings()
         later()
     end)
-    compareButton:SetText((state.compare and "✓ " or "").."Soll/Ist")
+    compareButton:SetText((state.compare and "✓ " or "")..L("Compare"))
     y=y+28
-    regionButton=button(panel,"Teilregion",colW,0,y,function(owner)
+    regionButton=button(panel,L("Region"),colW,0,y,function(owner)
         if not scene then return end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             if menu.SetScrollMode then menu:SetScrollMode(320) end
-            addMenuChoice(menu,"Gesamtes Element",function() return state.region==0 end,function() state.region=0 later() end)
+            addMenuChoice(menu,L("Whole element"),function() return state.region==0 end,function() state.region=0 later() end)
             for i,part in ipairs(scene.parts) do
                 addMenuChoice(menu,part.id,function() return state.region==i end,function() state.region=i later() end)
             end
         end)
     end)
     y=y+26
-    anchorButton=button(panel,"Anker",colW,0,y,function(owner)
+    anchorButton=button(panel,L("Anchor"),colW,0,y,function(owner)
         MenuUtil.CreateContextMenu(owner,function(_,menu)
             for i,key in ipairs(G.order) do
                 addMenuChoice(menu,key,function() return state.anchor==i end,function() state.anchor=i later() end)
@@ -1863,39 +1865,39 @@ local function buildInspectPanel(parentScroll,colW)
         end)
     end)
     y=y+26
-    button(panel,"Neu vermessen",colW,0,y,function()
+    button(panel,L("Measure again"),colW,0,y,function()
         if scene and not (scene.variant.id=="native" or scene.variant.id=="modular" or scene.variant.isNative) then later() else selectCard(true) end
     end)
     y=y+26
 
     -- Section 4: Aufnahme
-    section("4 · Aufnahme")
+    section(L("4 · Capture"))
     shot=button(panel,"Screenshot",118,0,y,captureScene)
-    alphaShot=button(panel,"Alpha-Paar S/W",118,124,y,captureAlphaPair)
-    at(label(panel,"Manuell: Druck · Klick kehrt zurück","GameFontHighlightSmall"),0,y)
+    alphaShot=button(panel,L("B/W alpha pair"),118,124,y,captureAlphaPair)
+    at(label(panel,L("Manual: Print Screen · Click to return"),"GameFontHighlightSmall"),0,y)
     y=y+18
 
     -- Section 5: Export & Speicher
-    section("5 · Export & Speicher")
-    ui.json=button(panel,"JSON kopieren",118,0,y,function()
+    section(L("5 · Export and storage"))
+    ui.json=button(panel,L("Copy JSON"),118,0,y,function()
         if scene then refresh() end
         if profile then exportPanel:load(profile) end
     end)
-    saveButton=button(panel,"In DB speichern",colW,0,y,function()
+    saveButton=button(panel,L("Save to DB"),colW,0,y,function()
         if scene then refresh() end
         if profile and S.storage then
             S.storage.saveProfile(profile)
-            statusNotice="In SavedVariables gespeichert ("..S.storage.countProfiles()..")"
+            statusNotice=L("Saved to SavedVariables (%d)"):format(S.storage.countProfiles())
             updateSaveButton()
             refresh()
         end
     end)
     y=y+28
-    button(panel,"Alle Varianten exportieren",colW,0,y,function()
+    button(panel,L("Export all variants"),colW,0,y,function()
         if not S.storage then return end
         local _,build,_,interface=GetBuildInfo()
         if WOW_PROJECT_ID~=18 or interface~=16001 or InCombatLockdown() then
-            statusNotice="Sammel-Export nicht verfügbar"
+            statusNotice=L("Batch export unavailable")
             if scene then refresh() end
             return
         end
@@ -1908,10 +1910,10 @@ local function buildInspectPanel(parentScroll,colW)
         local res=S.storage.exportAll(canvas,state.scale,buildStatus,state.simulation,modules)
         if scene then scene.root:Show() end
         showActive(true)
-        statusNotice=("Export: %d gespeichert, %d übersprungen"):format(#res.saved,#res.skipped)
+        statusNotice=L("Export: %d saved, %d skipped"):format(#res.saved,#res.skipped)
         updateSaveButton()
         if scene then refresh() end
-        exportPanel:loadRaw(res.json,("Sammel-Export (%d Varianten)   ·   Strg+A / Strg+C"):format(#res.saved))
+        exportPanel:loadRaw(res.json,L("Batch export (%d variants)   ·   Ctrl+A / Ctrl+C"):format(#res.saved))
     end)
     y=y+30
     panel:SetHeight(y)
@@ -1936,7 +1938,7 @@ end
 local function fitSelection()
     if not scene or not profile then return end
     if scene.activeSlot and scene.activeSlot.locked then
-        statusNotice="Für Einpassen zuerst die Positionssperre lösen"
+        statusNotice=L("Unlock the position before fitting the preview")
         refresh()
         return
     end
@@ -1980,50 +1982,50 @@ local function setupWorkspace(side,hotkeys)
     detail:SetPoint("BOTTOMRIGHT",controls,"BOTTOMRIGHT",0,102)
     color(detail,.045,.086,.119,.98)
     detail:Hide()
-    at(label(detail,"Eigenschaften","GameFontNormalLarge"),12,14)
+    at(label(detail,L("Properties"),"GameFontNormalLarge"),12,14)
     divider(detail,12,40,202)
     local description=at(label(detail,"","GameFontHighlightSmall"),12,56)
     description:SetWidth(202)
     local function describe(r)
-        if not r or not r.left then return "Messung offen" end
+        if not r or not r.left then return L("Measurement pending") end
         return ("X %d     Y %d\n%d × %d px"):format(r.left,r.top,r.width,r.height)
     end
     ui.details=function()
         if not detail:IsShown() then return end
         if state.mode=="design" then
             local n=designStage:getSelected()
-            if not n then description:SetText("Keine Ebene ausgewählt") return end
+            if not n then description:SetText(L("No layer selected")) return end
             local a=n.anchor
             local warning=""
             for _,omission in ipairs(n.scene.sample.omissions or {}) do
-                warning=warning.."\n"..tostring(omission.region).." · "..tostring(omission.reason)
+                warning=warning.."\n"..tostring(omission.region).." · "..S.displayText(omission.reason)
                 if #warning>280 then break end
             end
-            description:SetText(("%s\n\nEbene %d  ·  %s\nGruppe  %s\n\n%s → %s\nZiel  %s\nX %.1f    Y %.1f\n\nSkala %.0f %%   Alpha %.0f %%"):format(
-                n.label,n.zIndex,n.visible and "sichtbar" or "verborgen",n.group or "–",a.point,a.relativePoint,
-                a.targetNode,a.dx,a.dy,n.scale*100,n.alpha*100)..warning)
+            description:SetText(L("%s\n\nLayer %d  ·  %s\nGroup  %s\n\n%s → %s\nTarget  %s\nX %.1f    Y %.1f\n\nScale %.0f %%   Alpha %.0f %%"):format(
+                n.label,n.zIndex,n.visible and L("visible") or L("hidden"),n.group or "–",a.point,a.relativePoint,
+                a.targetNode=="canvas" and L("Canvas") or a.targetNode,a.dx,a.dy,n.scale*100,n.alpha*100)..warning)
         elseif scene and profile then
             local a=profile.regions[state.region] or profile.reference
-            local lines={scene.item.label,scene.variant.label,"",a.id or "Gesamtes Element",describe(a.pixelRange),
+            local lines={scene.item.label,scene.variant.label,"",a.id or L("Whole element"),describe(a.pixelRange),
                 ("%.1f × %.1f UI"):format(a.localUI.right-a.localUI.left,a.localUI.bottom-a.localUI.top),
-                "",a.resource or profile.nativeFrame, "", profile.verification,
-                ("Build %s · %s"):format(profile.client.build,profile.simulation and profile.simulation.mode or "Nativ")}
+                "",a.resource or profile.nativeFrame, "", S.displayText(profile.verification),
+                ("Build %s · %s"):format(profile.client.build,profile.simulation and profile.simulation.mode or L("Native"))}
             if scene.item.catalog then lines[#lines+1]=S.previewStatus(scene.item) end
-            if scene.sample.hidden then lines[#lines+1]="Original ist ausgeblendet" end
-            if scene.sample.reactionSource then lines[#lines+1]=scene.sample.reactionSource end
+            if scene.sample.hidden then lines[#lines+1]=L("Original is hidden") end
+            if scene.sample.reactionSource then lines[#lines+1]=S.displayText(scene.sample.reactionSource) end
             for i,omission in ipairs(scene.sample.omissions or {}) do
                 if i>3 then break end
-                lines[#lines+1]=tostring(omission.region).." · "..tostring(omission.reason)
+                lines[#lines+1]=tostring(omission.region).." · "..S.displayText(omission.reason)
             end
             local cmp=profile.comparison
             if cmp then
-                lines[#lines+1]="\n"..(cmp.summary or cmp.reason)
+                lines[#lines+1]="\n"..S.comparisonText(cmp)
                 if cmp.modules then
-                    local modules=scene.variant.id=="stacked" and {{id="xp",label="XP-Leiste"},{id="reputation",label="Rufleiste"}} or S.actionModules
+                    local modules=scene.variant.id=="stacked" and {{id="xp",label=L("XP bar")},{id="reputation",label=L("Reputation bar")}} or S.actionModules
                     for _,module in ipairs(modules) do
                         local result=cmp.modules[module.id]
                         if result then
-                            local score=result.frame and (result.matched.."/"..result.total) or "fehlt"
+                            local score=result.frame and (result.matched.."/"..result.total) or L("missing")
                             lines[#lines+1]=module.label.."  ·  "..score
                         end
                     end
@@ -2038,7 +2040,7 @@ local function setupWorkspace(side,hotkeys)
                 end
             end
             description:SetText(table.concat(lines,"\n"))
-        else description:SetText("Keine Messung") end
+        else description:SetText(L("No measurement")) end
     end
 
     local footer=CreateFrame("Frame",nil,controls)
@@ -2051,13 +2053,13 @@ local function setupWorkspace(side,hotkeys)
     bar:SetSize(894,28)
     bar:SetPoint("TOPLEFT",footer,"TOPLEFT",10,-7)
     ui.bar=bar
-    button(bar,"Bibliothek",102,0,0,function() side:SetShown(not side:IsShown()) fit() end)
+    button(bar,L("Library"),102,0,0,function() side:SetShown(not side:IsShown()) fit() end)
     button(bar,"Details",75,106,0,function()
         detail:SetShown(not detail:IsShown()) fit() ui.details()
     end)
-    button(bar,"Hilfe",64,185,0,function() ui.helpOff=not ui.helpOff hotkeys:SetShown(not ui.helpOff) end)
-    button(bar,"GUI · F8",82,253,0,toggleGUI)
-    local auto=button(bar,"Einpassen",96,339,0,fitSelection)
+    button(bar,L("Help"),64,185,0,function() ui.helpOff=not ui.helpOff hotkeys:SetShown(not ui.helpOff) end)
+    button(bar,L("UI · F8"),82,253,0,toggleGUI)
+    local auto=button(bar,L("Fit"),96,339,0,fitSelection)
     local reset=button(bar,"100 %",74,439,0,function() scaleSlider:SetValue(1) end)
     local function pin(b,x,w)
         b:SetParent(bar)
@@ -2067,9 +2069,9 @@ local function setupWorkspace(side,hotkeys)
     end
     pin(shot,517,118) pin(designUI.shot,517,118)
     pin(alphaShot,639,124) pin(ui.json,767,122) pin(designUI.json,767,122)
-    local undo=button(bar,"Rückgängig",96,339,0,function() ui.history(false) end)
-    local redo=button(bar,"Wiederh.",74,439,0,function() ui.history(true) end)
-    local save=button(bar,"Sichern",124,639,0,function() designUI.saveBtn:Click() end)
+    local undo=button(bar,L("Undo"),96,339,0,function() ui.history(false) end)
+    local redo=button(bar,L("Redo"),74,439,0,function() ui.history(true) end)
+    local save=button(bar,L("Save"),124,639,0,function() designUI.saveBtn:Click() end)
     ui.mode=function(inspecting)
         for _,w in ipairs({undo,redo,save}) do w:SetShown(not inspecting) end
         for _,w in ipairs({shot,alphaShot,ui.json,auto,reset}) do w:SetShown(inspecting) end
@@ -2106,7 +2108,7 @@ function S.open(requestedMode)
     color(returnPanel,.07,.08,.1)
     returnPanel.caption=at(label(returnPanel,"","GameFontHighlightSmall"),8,8)
     returnPanel.caption:SetWidth(201)
-    button(returnPanel,"Zurück ins Studio",138,213,3,function() window:Show() end)
+    button(returnPanel,L("Back to Studio"),138,213,3,function() window:Show() end)
     returnPanel:Hide()
     canvas=CreateFrame("Frame",nil,window)
     canvas:SetPoint("TOPLEFT",window,"TOPLEFT",284,0)
@@ -2160,8 +2162,8 @@ function S.open(requestedMode)
     divider(side,12,38,sideWidth-24)
 
     -- Persistent top mode switcher (Inspektor vs. Design-Modus).
-    inspectModeBtn=button(side,"Inspektor",126,12,44,function() setMode("inspect") end)
-    designModeBtn=button(side,"Design-Modus",126,144,44,function() setMode("design") end)
+    inspectModeBtn=button(side,L("Inspector"),126,12,44,function() setMode("inspect") end)
+    designModeBtn=button(side,L("Design mode"),126,144,44,function() setMode("design") end)
     divider(side,12,74,sideWidth-24)
 
     -- Scrollable sidebar content so all 5 logical workflow sections remain readable at any viewport height.
@@ -2183,13 +2185,13 @@ function S.open(requestedMode)
         if state.capturing or guiHidden then restore() end
         state.mode=(mode=="design") and "design" or "inspect"
         stopCanvasDrag()
-        local click=state.mode=="design" and "Strg + Klick · Mehrfachauswahl\nStrg + Z / Y · Rückgängig / Wiederholen"
-            or "Klick · Teilregion wählen\nAlt + Ziehen · Skalieren"
+        local click=state.mode=="design" and L("Ctrl + click · Select multiple layers\nCtrl + Z / Y · Undo / Redo")
+            or L("Click · Select a region\nAlt + drag · Scale")
         ui.mode(state.mode=="inspect")
-        hotkeys:SetText("Umschalt + Ziehen · Gesamtes Element verschieben\n"..click.."\nF8 · GUI    Esc · Zurück / Schließen")
+        hotkeys:SetText(L("Shift + drag · Move the whole element\n")..click..L("\nF8 · UI    Esc · Back / Close"))
         exportPanel:Hide()
-        inspectModeBtn:SetText((state.mode=="inspect" and "✓ " or "").."Inspektor")
-        designModeBtn:SetText((state.mode=="design" and "✓ " or "").."Design-Modus")
+        inspectModeBtn:SetText((state.mode=="inspect" and "✓ " or "")..L("Inspector"))
+        designModeBtn:SetText((state.mode=="design" and "✓ " or "")..L("Design mode"))
         if fit then fit() end
         if state.mode=="design" then
             showActive(false)
@@ -2278,7 +2280,7 @@ function S.open(requestedMode)
                 elseif alphaState and alphaState.step=="white" then
                     if profile and S.storage then
                         S.storage.recordAlphaPair(profile)
-                        statusNotice="Alpha-Paar (S/W) aufgenommen & gespeichert"
+                        statusNotice=L("B/W alpha pair captured and saved")
                     end
                     state.capturing=false
                     restore()
@@ -2290,7 +2292,7 @@ function S.open(requestedMode)
         elseif event=="SCREENSHOT_FAILED" then
             if alphaState then
                 state.capturing=false
-                statusNotice="Alpha-Paar fehlgeschlagen"
+                statusNotice=L("Alpha pair failed")
                 restore()
             end
             -- Single manual capture remains clean for the manual screenshot key.

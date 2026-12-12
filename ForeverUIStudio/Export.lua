@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 local G = S.geometry
 local function unavailable(reason) return {status="Nicht verfügbar",reason=reason} end
 S.unavailable = unavailable
@@ -16,11 +17,11 @@ local function encode(v,multiline)
     if type(v)=="string" then return quote(v) end
     if type(v)=="boolean" then return tostring(v) end
     if type(v)=="number" then
-        assert(G.number(v),"Ungültige JSON-Zahl")
+        assert(G.number(v),L("Invalid JSON number"))
         if v==0 then v=0 end
         return (("%.15g"):format(v):gsub(",","."))
     end
-    assert(type(v)=="table","Ungültiger JSON-Wert: "..type(v))
+    assert(type(v)=="table",L("Invalid JSON value: ")..type(v))
     local out={}
     if getmetatable(v)==arrayMT or v[1]~=nil then
         for i=1,#v do out[i]=encode(v[i],multiline) end
@@ -41,7 +42,7 @@ local function coordinates(r, ref, view, scale, factor)
 end
 
 function S.profile(scene,canvas,target)
-    local view=assert(G.rect(canvas),"Vorschaufläche fehlt")
+    local view=assert(G.rect(canvas),L("Missing preview area"))
     local sw,sh,factor=G.screen()
     local physicalFactor=factor
     local baseFactor=factor
@@ -72,7 +73,7 @@ function S.profile(scene,canvas,target)
     local p={schemaVersion=1,profileId=scene.item.id.."."..scene.variant.id,
         verification="Nicht verifiziert",alphaContour={status="Nicht verifiziert",method="Nativer Screenshot erforderlich"},
         client=client,sources=scene.variant.sources or scene.item.sources,
-        nativeFrame=scene.native or scene.item.native,templates=scene.item.templates[1] and scene.item.templates or unavailable("Kein virtuelles Template für diese Region"),variant=scene.variant.label,
+        nativeFrame=scene.native or scene.item.native,templates=scene.item.templates[1] and scene.item.templates or unavailable("Kein virtuelles Template für diese Region"),variant=scene.variant.exportLabel or scene.variant.label,
         resources=scene.resources,referenceAnchor="TOPLEFT",referenceBox="Vereinigung der sichtbaren Teilregions-Bounds",
         widthUI=(ref.right-ref.left)/scale,heightUI=(ref.bottom-ref.top)/scale,
         previewSizeUI={width=canvas:GetWidth(),height=canvas:GetHeight()},

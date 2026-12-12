@@ -1,4 +1,5 @@
 local _,S=...
+local L = S.L
 local sourceBase="https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566457fd2e95f59985d76/Interface/AddOns/"
 local hud={}
 for path in ([[
@@ -20,29 +21,29 @@ for path in ([[
     FocusFrameToT TargetFrameToT FocusFrameSpellBar TargetFrameSpellBar
 ]]):gmatch("%S+") do hud[path]=true end
 local names={
-    CompactPartyFrame="Gruppe · kompakt",PlayerFrameAlternatePowerBarArea="Alternative Klassenressource",
-    CharacterFrame="Charakterfenster",ContainerFrame1="Inventar · Rucksack",ContainerFrameCombinedBags="Inventar · kombinierte Taschen",
-    ["PlayerSpellsFrame.SpellBookFrame"]="Zauberbuch",["PlayerSpellsFrame.TalentsFrame"]="Talente",
-    ["PlayerSpellsFrame.SpecFrame"]="Spezialisierungen",PlayerSpellsFrame="Zauber und Talente",
-    ProfessionsFrame="Berufe",WorldMapFrame="Weltkarte",SettingsPanel="Einstellungen",
-    GameMenuFrame="Spielmenü",PlayerCastingBarFrame="Zauberleiste",PetFrame="Begleiter",
-    FocusFrame="Fokus",TargetFrameToT="Ziel des Ziels",PartyFrame="Gruppe",
-    CompactRaidFrameContainer="Schlachtzug",BuffFrame="Buffs",DebuffFrame="Debuffs",
-    LootFrame="Beutefenster",ChatFrame1="Chat",AuctionHouseFrame="Auktionshaus",BankFrame="Bank",
-    MerchantFrame="Händler",TradeFrame="Handel",MailFrame="Post",GossipFrame="NPC-Dialog",
-    QuestFrame="Questdialog",FriendsFrame="Freundesliste",LFGParentFrame="Gruppensuche",
-    QueueStatusButton="Warteschlangensymbol",QueueStatusFrame="Warteschlangenstatus",BarberShopFrame="Friseur",
-    FocusFrameToT="Ziel des Fokus",TargetFrameSpellBar="Zauberleiste · Ziel",FocusFrameSpellBar="Zauberleiste · Fokus",
-    PetCastingBarFrame="Zauberleiste · Begleiter",ChatFrame1EditBox="Chat · Eingabefeld",
-    PetActionBar="Begleiterleiste",StanceBar="Haltungsleiste",PossessActionBar="Kontrollleiste",
-    BagsBar="Taschenleiste",MicroMenuContainer="Mikromenü",KeyRingButton="Schlüsselbund",
-    MainStatusTrackingBarContainer="Statusleiste · primär",SecondaryStatusTrackingBarContainer="Statusleiste · sekundär",
-    SwingTimerMainHandFrame="Schwungtimer · Haupthand",SwingTimerOffHandFrame="Schwungtimer · Nebenhand",
-    SwingTimerRangedFrame="Schwungtimer · Fernkampf",GamepadMainActionBarFrame="Gamepad-Aktionsleiste",
-    MirrorTimerContainer="Umgebungsleisten",TotemFrame="Totems",LossOfControlFrame="Kontrollverlust",
-    PersonalResourceDisplayFrame="Persönliche Ressourcen",GroupLootContainer="Gruppenbeute",
-    AchievementFrame="Erfolge",CollectionsJournal="Sammlungen",
-    GameTooltip="Tooltip",DressUpFrame="Anprobe",DamageMeter="Schadensanzeige",DurabilityFrame="Haltbarkeit",
+    CompactPartyFrame=L("Compact party"),PlayerFrameAlternatePowerBarArea=L("Alternate class resource"),
+    CharacterFrame=L("Character"),ContainerFrame1=L("Bags · Backpack"),ContainerFrameCombinedBags=L("Bags · Combined bags"),
+    ["PlayerSpellsFrame.SpellBookFrame"]=L("Spellbook"),["PlayerSpellsFrame.TalentsFrame"]=L("Talents"),
+    ["PlayerSpellsFrame.SpecFrame"]=L("Specializations"),PlayerSpellsFrame=L("Spells and talents"),
+    ProfessionsFrame=L("Professions"),WorldMapFrame=L("World map"),SettingsPanel=L("Settings"),
+    GameMenuFrame=L("Game menu"),PlayerCastingBarFrame=L("Cast bar"),PetFrame=L("Pet"),
+    FocusFrame=L("Focus"),TargetFrameToT=L("Target of target"),PartyFrame=L("Group"),
+    CompactRaidFrameContainer=L("Raid"),BuffFrame="Buffs",DebuffFrame="Debuffs",
+    LootFrame=L("Loot window"),ChatFrame1="Chat",AuctionHouseFrame=L("Auction house"),BankFrame="Bank",
+    MerchantFrame=L("Merchant"),TradeFrame=L("Trade"),MailFrame=L("Mail"),GossipFrame=L("NPC dialog"),
+    QuestFrame=L("Quest dialog"),FriendsFrame=L("Friends list"),LFGParentFrame=L("Group finder"),
+    QueueStatusButton=L("Queue icon"),QueueStatusFrame=L("Queue status"),BarberShopFrame=L("Barber shop"),
+    FocusFrameToT=L("Target of focus"),TargetFrameSpellBar=L("Cast bar · Target"),FocusFrameSpellBar=L("Cast bar · Focus"),
+    PetCastingBarFrame=L("Cast bar · Pet"),ChatFrame1EditBox=L("Chat · Input box"),
+    PetActionBar=L("Pet bar"),StanceBar=L("Stance bar"),PossessActionBar=L("Possess bar"),
+    BagsBar=L("Bag bar"),MicroMenuContainer=L("Micro menu"),KeyRingButton=L("Keyring"),
+    MainStatusTrackingBarContainer=L("Status bar · Primary"),SecondaryStatusTrackingBarContainer=L("Status bar · Secondary"),
+    SwingTimerMainHandFrame=L("Swing timer · Main hand"),SwingTimerOffHandFrame=L("Swing timer · Off hand"),
+    SwingTimerRangedFrame=L("Swing timer · Ranged"),GamepadMainActionBarFrame=L("Gamepad action bar"),
+    MirrorTimerContainer=L("Environmental timers"),TotemFrame="Totems",LossOfControlFrame=L("Loss of control"),
+    PersonalResourceDisplayFrame=L("Personal resources"),GroupLootContainer=L("Group loot"),
+    AchievementFrame=L("Achievements"),CollectionsJournal=L("Collections"),
+    GameTooltip="Tooltip",DressUpFrame=L("Dressing room"),DamageMeter=L("Damage meter"),DurabilityFrame=L("Durability"),
 }
 local openers={
     CharacterFrame=function() ToggleCharacter("PaperDollFrame",true) end,
@@ -90,7 +91,7 @@ function S.resolveCatalogFrame(item,load)
     if not obj and load and C_AddOns and C_AddOns.IsAddOnLoadOnDemand(item.addon)
         and not C_AddOns.IsAddOnLoaded(item.addon) then
         local ok,reason=C_AddOns.LoadAddOn(item.addon)
-        if not ok then error(item.addon.." konnte nicht geladen werden ("..tostring(reason)..")",0) end
+        if not ok then error(item.addon..L(" could not be loaded (")..tostring(reason)..")",0) end
         obj=resolve(item.native)
     end
     return obj
@@ -102,7 +103,7 @@ function S.openCatalogOriginal(item)
     local owner=frame
     local route=item
     while route do
-        if owner and owner:IsForbidden() then error("Dieses Fenster ist geschützt.",0) end
+        if owner and owner:IsForbidden() then error(L("This window is protected."),0) end
         if route.opener then
             if not (owner and owner:IsVisible()) then route.opener() end
             break
@@ -120,25 +121,30 @@ end
 -- Cache only the most recent explicit capture. Browsing the catalog must not
 -- load an addon, open a panel or read thousands of live frames.
 function S.previewStatus(item)
-    return item.previewStatus or "Ungeprüft"
+    return item.previewStatus or L("Unchecked")
 end
 
 local function captureCatalog(scene)
     local item=scene.item
     local ok,err=pcall(S.captureOriginal,scene)
     if ok then
-        if scene.partial then item.previewStatus="Unvollständig"
-        elseif scene.sample.hidden then item.previewStatus="Nur Layout"
-        else item.previewStatus="Bereit" end
+        if scene.partial then item.previewStatus=L("Incomplete")
+        elseif scene.sample.hidden then item.previewStatus=L("Layout only")
+        else item.previewStatus=L("Ready") end
         return
     end
-    local reason=tostring(err):lower()
-    if reason:find("gesperrt",1,true) or reason:find("geschützt",1,true) then item.previewStatus="Geschützt"
-    elseif reason:find("kampf",1,true) then item.previewStatus="Pausiert"
-    elseif reason:find("keine lesbaren",1,true) and not (scene.sample and scene.sample.hidden) then
-        item.previewStatus="Kein lesbarer Inhalt"
-    else item.previewStatus="Original öffnen" end
+    if S.restrictedCapture(err) then item.previewStatus=L("Protected")
+    elseif err==L("Paused in combat") then item.previewStatus=L("Paused")
+    elseif err==L("No readable visible regions") and not (scene.sample and scene.sample.hidden) then
+        item.previewStatus=L("No readable content")
+    else item.previewStatus=L("Open original") end
     error(err,0)
+end
+
+-- Lua 5.1 lower() only handles ASCII on the client.
+local umlauts={["Ä"]="ä", ["Ö"]="ö", ["Ü"]="ü"}
+local function fold(text)
+    return (text:lower():gsub("\195[\132\150\156]",umlauts))
 end
 
 local function makeItem(path,addon,source,reference)
@@ -146,8 +152,8 @@ local function makeItem(path,addon,source,reference)
     local item={id="frame."..path,hud=hud[path],label=names[path] or path,native=path,addon=addon,
         reference=reference,templates={},opener=openers[path],catalog=true,
         sources={frameXML=sourceBase..filename,files={filename}},
-        variants={{id="native",label="Original vermessen",capture=captureCatalog,isNative=true}}}
-    item.search=(item.label.." "..path.." "..addon):lower()
+        variants={{id="native",label=L("Measure original"),exportLabel="Original vermessen",capture=captureCatalog,isNative=true}}}
+    item.search=fold(item.label.." "..path.." "..addon)
     return item
 end
 
@@ -251,16 +257,16 @@ function S.favorite(item,toggle)
     if toggle then favorites[item.id]=not favorites[item.id] or nil end
     return favorites[item.id]
 end
-S.filters={"Alle","Favoriten","Zuletzt","Beispiele","Native Frames","HUD live"}
+S.filters={L("All"),L("Favorites"),L("Recent"),L("Samples"),L("Native frames"),L("Live HUD")}
 function S.searchItems(query,filter)
     local db=library()
     local recent,matches={},{}
     for rank,id in ipairs(db.recent) do recent[id]=rank end
-    query=(query or ""):lower()
+    query=fold(query or "")
     for i,item in ipairs(S.items) do
         local include=filter==1 or (filter==2 and db.favorites[item.id]) or (filter==3 and recent[item.id])
             or (filter==4 and not item.catalog) or (filter==5 and item.catalog) or (filter==6 and item.hud)
-        if include and (query=="" or (item.search or (item.label.." "..item.native):lower()):find(query,1,true)) then
+        if include and (query=="" or (item.search or fold(item.label.." "..item.native)):find(query,1,true)) then
             matches[#matches+1]=i
         end
     end
@@ -271,7 +277,7 @@ function S.searchItems(query,filter)
         -- with names such as ExtraActionButton1.InterruptDisplay.
         for rank,i in ipairs(matches) do
             local item=S.items[i]
-            if item.native:lower()==query or item.label:lower()==query then
+            if item.native:lower()==query or fold(item.label)==query then
                 table.remove(matches,rank)
                 table.insert(matches,1,i)
                 break

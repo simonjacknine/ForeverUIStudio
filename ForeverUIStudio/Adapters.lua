@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 local prefix="UI-HUD-UnitFrame-"
 local function noSnap(texture)
     texture:SetSnapToPixelGrid(false)
@@ -39,7 +40,7 @@ local function unit(s,v)
     local portrait=s.root:CreateTexture(nil,"BACKGROUND",nil,1)
     local size=player and 60 or 58
     portrait:SetSize(size,size)
-    assert(SetPortraitTextureFromCreatureDisplayID,"Porträt-API fehlt")
+    assert(SetPortraitTextureFromCreatureDisplayID,L("Portrait API unavailable"))
     SetPortraitTextureFromCreatureDisplayID(portrait,s.sample.displayID)
     s.resources.portrait={type="creatureDisplayID",id=s.sample.displayID,verification="Nicht verifiziert"}
     s:place("portrait",portrait,"portrait","texture",p,nil,p,player and 24 or -26,-19,true)
@@ -62,7 +63,7 @@ local function unit(s,v)
     if not player then
         local rep=s:texture("reaction",base.."-Type","BORDER",0,nil,nil,"TOPRIGHT",nil,"TOPRIGHT",-82,-26)
         if v.reaction then
-            local c=assert(exampleSelection[v.reaction],"Reaktionsfarbe fehlt")
+            local c=assert(exampleSelection[v.reaction],L("Missing reaction color"))
             rep:SetVertexColor(c[1],c[2],c[3])
             s.sample.reaction=v.reaction
             s.sample.selectionRGB=c
@@ -116,7 +117,7 @@ local function unit(s,v)
     if player then
         s:font("name","GameFontNormalSmall",s.sample.name,116,12,"CENTER","CENTER",nil,"TOPLEFT",149,-37,true)
     else
-        s:font("name","GameFontNormalSmall",s.sample.name,117,12,"CENTER","TOPLEFT","reaction","TOPRIGHT",-126,-4,true)
+        s:font("name","GameFontNormalSmall",L("Shadowclaw"),117,12,"CENTER","TOPLEFT","reaction","TOPRIGHT",-126,-4,true)
     end
     local edge=player and "BOTTOMLEFT" or "BOTTOMRIGHT"
     local circleTemplate=player and "PlayerLevelBackgroundCircleTemplate" or "LevelBackgroundCircleTemplate"
@@ -244,7 +245,7 @@ local function minimapCluster(s,v)
         zoomOut:SetParent(s.nodes.header:GetParent())
     end
     if v.indicators then
-        local text=assert(MINIMAP_PLAYER_COORDS_INTEGER,"Koordinatenformat fehlt"):format(42,58)
+        local text=assert(MINIMAP_PLAYER_COORDS_INTEGER,L("Missing coordinate format")):format(42,58)
         local coords=s:font("coordinates","GameFontHighlightSmall",text,90,10,"CENTER","BOTTOM","mapViewport","BOTTOM",0,-18,true)
         coords:SetParent(s.nodes.header:GetParent())
     end
@@ -269,7 +270,7 @@ local function actions(s,v)
             "TOPLEFT",nil,"TOPLEFT",x,y,true)
         if i==1 and v.spell then
             local file=C_Spell.GetSpellTexture(v.spell)
-            assert(file and file>0,"Kein Forever-Zaubersymbol für "..v.spell)
+            assert(file and file>0,L("No Forever spell icon for ")..v.spell)
             local key="spell:"..v.spell
             s.resources[key]={type="spellIcon",spellID=v.spell,fileID=file}
             local icon=s.root:CreateTexture(nil,"BACKGROUND")
@@ -333,7 +334,7 @@ local function tracker(s,v)
     s.sample.questID=182
     s.sample.creatureID=706
     do
-        local title=s:font("quest","ObjectiveTrackerLineFont","A Troll Cave",240,nil,"LEFT","TOPLEFT",nil,"TOPLEFT",20,-74,true)
+        local title=s:font("quest","ObjectiveTrackerLineFont",L("A Troll Cave"),240,nil,"LEFT","TOPLEFT",nil,"TOPLEFT",20,-74,true)
         local color=OBJECTIVE_TRACKER_COLOR.Header
         title:SetTextColor(color.r,color.g,color.b)
         local line=CreateFrame("Frame",nil,s.root,"ObjectiveTrackerLineTemplate")
@@ -341,7 +342,7 @@ local function tracker(s,v)
         line:EnableMouse(false)
         line:SetWidth(240)
         line:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-4)
-        line.Text:SetText("Frostmane Troll Whelp: 2/5")
+        line.Text:SetText(L("Frostmane Troll Whelp: 2/5"))
         local normal=OBJECTIVE_TRACKER_COLOR.Normal
         line.Text:SetTextColor(normal.r,normal.g,normal.b)
         line.Dash:SetTextColor(normal.r,normal.g,normal.b)
@@ -354,13 +355,13 @@ local function tracker(s,v)
             s.sample.rows=3
             s.sample.exampleText=true
             local nextTitle=s:font("secondQuest","ObjectiveTrackerLineFont",
-                "Die verschollenen Vorräte der Expedition im verschneiten Tal",240,nil,"LEFT","TOPLEFT","nativeLine","BOTTOMLEFT",0,-8,true)
+                L("The Expedition's Lost Supplies in the Snowy Valley"),240,nil,"LEFT","TOPLEFT","nativeLine","BOTTOMLEFT",0,-8,true)
             nextTitle:SetTextColor(color.r,color.g,color.b)
             local extra=CreateFrame("Frame",nil,s.root,"ObjectiveTrackerLineTemplate")
             extra:SetScript("OnHyperlinkClick",nil)
             extra:EnableMouse(false)
             extra:SetWidth(240)
-            extra.Text:SetText("Vorratskisten gefunden · 3/5")
+            extra.Text:SetText(L("Supply crates found · 3/5"))
             extra:SetHeight(math.max(12,math.ceil(extra.Text:GetStringHeight())))
             extra.Text:SetTextColor(normal.r,normal.g,normal.b)
             extra.Dash:SetTextColor(normal.r,normal.g,normal.b)
@@ -470,7 +471,7 @@ end
 
 local function variants(...)
     local list={...}
-    for _,v in ipairs(list) do v.id,v.label=v[1],v[2] end
+    for _,v in ipairs(list) do v.id,v.label,v.exportLabel=v[1],L(v[2]),S.schemaText(v[2]) end
     return list
 end
 local function item(id,label,native,templates,build,vs,paths)
@@ -478,45 +479,45 @@ local function item(id,label,native,templates,build,vs,paths)
         compatibleFrameXML="https://github.com/Gethe/wow-ui-source/tree/733304ddcbc8d5253be566457fd2e95f59985d76",
         resources="https://github.com/Ketho/BlizzardInterfaceResources/tree/bac27281b3eefc8d1cce526c96ad63a2039d41ad",
         baselineBuild=71139,files=paths}
-    return {id=id,label=label,native=native,templates=templates,build=build,variants=vs,sources=src}
+    return {id=id,label=L(label),native=native,templates=templates,build=build,variants=vs,sources=src}
 end
 S.items={
     item("player","PlayerFrame","PlayerFrame",{"PlayerLevelTextTemplate","PlayerLevelBackgroundCircleTemplate"},unit,
-        variants({"full","Volle Balken"},{"partial","Teilgefüllte Balken"},
-            {"rage","Wut",power="Rage"},{"energy","Energie",power="Energy"},
-            {"focus","Fokus",power="Focus"},{"runic","Runenmacht",power="RunicPower"},
-            {"alliance","PvP · Allianz",pvp="Alliance"},{"horde","PvP · Horde",pvp="Horde"},
-            {"combat","Kampf · Standbild"},{"resting","Ausruhen · Standbild"},{"threat","Bedrohung ohne Kampf"},
-            {"leader","Gruppenleitung",group="Leader"},{"guide","Gruppenführer · Dungeon",group="Guide"},
-            {"text","Balken · Prozent und Wert",text=true}),
+        variants({"full","Full bars"},{"partial","Partially filled bars"},
+            {"rage","Rage",power="Rage"},{"energy","Energy",power="Energy"},
+            {"focus","Focus",power="Focus"},{"runic","Runic power",power="RunicPower"},
+            {"alliance","PvP · Alliance",pvp="Alliance"},{"horde","PvP · Horde",pvp="Horde"},
+            {"combat","In combat · Still"},{"resting","Resting · Still"},{"threat","Threat outside combat"},
+            {"leader","Party leader",group="Leader"},{"guide","Dungeon guide",group="Guide"},
+            {"text","Bars · Percent and value",text=true}),
         {"Blizzard_UnitFrame/Mainline/PlayerFrame.xml","Blizzard_UnitFrame/Mainline/PlayerFrame.lua","Blizzard_UnitFrame/Mainline/PowerBarColorUtil.lua","Blizzard_UnitFrame/Camelot/UnitFramePvPIndicatorStyle.lua","Blizzard_UnitFrame/Camelot/PlayerFrame.lua","Blizzard_UnitFrame/Camelot/PlayerFrameTemplates.xml","Blizzard_CharacterCreate/Camelot/Blizzard_CharacterCreate.lua","Blizzard_TextStatusBar/TextStatusBar.lua","Blizzard_Fonts_Shared/Mainline/GameFontStyles.xml"}),
     item("target","TargetFrame","TargetFrame",{"TargetFrameTemplate","LevelTextTemplate","LevelBackgroundCircleTemplate"},unit,
-        variants({"normal","Normal · angetappt"},{"elite","Elite · angetappt"},
-            {"friendly","Freundlich",reaction=5},{"neutral","Neutral",reaction=4},{"hostile","Feindlich",reaction=2},
-            {"rare","Selten",reaction=2,classification="rare"},{"boss","Boss",reaction=2,classification="boss"},
-            {"tot","Ziel des Ziels",capture=targetOfTarget},
-            {"high","Unbekannte Stufe",reaction=2,level=-1},{"easy","Leichtes Ziel",reaction=2,difficulty="Easy",level=27},
-            {"minus","Schwacher Gegner · ohne Mana",reaction=2,classification="minus"},
-            {"alliance","PvP · Allianz",pvp="Alliance",reaction=2},{"horde","PvP · Horde",pvp="Horde",reaction=2},
-            {"leader","Gruppenleitung",group="Leader",reaction=5},{"text","Balken · Prozent und Wert",reaction=2,text=true}),
+        variants({"normal","Normal · Tapped"},{"elite","Elite · Tapped"},
+            {"friendly","Friendly",reaction=5},{"neutral","Neutral",reaction=4},{"hostile","Hostile",reaction=2},
+            {"rare","Rare",reaction=2,classification="rare"},{"boss","Boss",reaction=2,classification="boss"},
+            {"tot","Target of target",capture=targetOfTarget},
+            {"high","Unknown level",reaction=2,level=-1},{"easy","Easy target",reaction=2,difficulty="Easy",level=27},
+            {"minus","Minor enemy · No mana",reaction=2,classification="minus"},
+            {"alliance","PvP · Alliance",pvp="Alliance",reaction=2},{"horde","PvP · Horde",pvp="Horde",reaction=2},
+            {"leader","Party leader",group="Leader",reaction=5},{"text","Bars · Percent and value",reaction=2,text=true}),
         {"Blizzard_UnitFrame/Mainline/TargetFrame.xml","Blizzard_FrameXMLBase/Constants.lua","Blizzard_FrameXMLUtil/Mainline/DifficultyUtil.lua","Blizzard_UnitFrame/Mainline/TargetFrame.lua","Blizzard_UnitFrame/Camelot/TargetFrame.lua","Blizzard_UnitFrame/Camelot/TargetFrameUtils.lua","Blizzard_UnitFrame/Camelot/TargetFrameTemplates.xml","Blizzard_UnitFrame/Camelot/UnitFramePvPIndicatorStyle.lua","Blizzard_CharacterCreate/Camelot/Blizzard_CharacterCreate.lua","Blizzard_TextStatusBar/TextStatusBar.lua","Blizzard_Fonts_Shared/Mainline/GameFontStyles.xml"}),
-    item("minimap","Minimap","MinimapCompassTexture",{},minimap,variants({"cluster","Runde Minimap · Gesamtansicht",capture=minimapCluster},{"fixed","Kompassrahmen · isoliert"},
-            {"rotated","Rotierend · Standbild 0°",rotated=true,capture=minimapCluster},
-            {"indicators","Post und Koordinaten",indicators=true,capture=minimapCluster},
-            {"zoom","Zoomtasten · eingeblendet",zoom=true,capture=minimapCluster},
-            {"bottom","Kopfzeile unten",bottom=true,capture=minimapCluster}),
+    item("minimap","Minimap","MinimapCompassTexture",{},minimap,variants({"cluster","Round minimap · Full view",capture=minimapCluster},{"fixed","Compass frame · Isolated"},
+            {"rotated","Rotating · Still at 0°",rotated=true,capture=minimapCluster},
+            {"indicators","Mail and coordinates",indicators=true,capture=minimapCluster},
+            {"zoom","Zoom buttons shown",zoom=true,capture=minimapCluster},
+            {"bottom","Header below map",bottom=true,capture=minimapCluster}),
         {"Blizzard_Minimap/Mainline/Minimap.xml","Blizzard_Minimap/Camelot/MinimapIndicatorFrameTemplate.xml","Blizzard_Minimap/Camelot/MinimapMailFrameTemplate.xml","Blizzard_Minimap/Mainline/Minimap.lua","Blizzard_Minimap/Camelot/Minimap.lua","Blizzard_Minimap/Camelot/MinimapZoneTextButton.xml","Blizzard_Minimap/Camelot/MinimapTrackingButton.xml","Blizzard_Minimap/Camelot/GameTimeFrameTemplate.xml","Blizzard_Minimap/Camelot/AddonCompartment.xml","Blizzard_Minimap/Camelot/AddonCompartment.lua"}),
     item("quests","Quest Tracker","QuestObjectiveTracker",{"ObjectiveTrackerContainerHeaderTemplate","ObjectiveTrackerModuleHeaderTemplate","ObjectiveTrackerLineTemplate"},tracker,
-        variants({"empty","Eingeklappt · keine Zeilen"},{"line","Geöffnet · eine Zielzeile"},{"multi","Zwei Quests · Fortschritt"}),
+        variants({"empty","Collapsed · No objectives"},{"line","Expanded · One objective"},{"multi","Two quests · Progress"}),
         {"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerBlock.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerFonts.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.lua","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
     item("actions","Action Bars","MainActionBar",{},S.buildActionBar,
-        variants({"h6","Horizontal · 6",axis="x",count=6,capture=actions},{"v6","Vertikal · 6",axis="y",count=6,capture=actions},{"h12","Horizontal · 12",axis="x",count=12,capture=actions},{"v12","Vertikal · 12",axis="y",count=12,capture=actions},{"attack","6 Slots · Angriff",axis="x",count=6,spell=6603,capture=actions},{"modular","ActionBar-Module"},
-            {"grid","Zwei Reihen · 6 × 2",axis="x",columns=6,count=12,capture=actions},
-            {"compact","Drei Reihen · 4 × 3",axis="x",columns=4,count=12,capture=actions}),
+        variants({"h6","Horizontal · 6",axis="x",count=6,capture=actions},{"v6","Vertical · 6",axis="y",count=6,capture=actions},{"h12","Horizontal · 12",axis="x",count=12,capture=actions},{"v12","Vertical · 12",axis="y",count=12,capture=actions},{"attack","6 slots · Attack",axis="x",count=6,spell=6603,capture=actions},{"modular","Action bar modules"},
+            {"grid","Two rows · 6 × 2",axis="x",columns=6,count=12,capture=actions},
+            {"compact","Three rows · 4 × 3",axis="x",columns=4,count=12,capture=actions}),
         {"Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua","Blizzard_EditMode/Shared/EditModeManager.lua","Blizzard_EditMode/Mainline/EditModePresetLayouts.lua","Blizzard_MicroMenu/Mainline/MainMenuBarMicroMenuTemplate.xml","Blizzard_ActionBar/Mainline/MainActionBar.xml","Blizzard_ActionBar/Camelot/MainMenuBarEndCaps.xml","Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml","Blizzard_ActionBar/Shared/ActionButton.lua","Blizzard_ActionBar/Mainline/ActionButtonOverrides.lua","Blizzard_ActionBar/Shared/MultiActionBars.xml","Blizzard_MicroMenu/Camelot/MainMenuBarMicroMenu.xml","Blizzard_MainMenuBarBagButtons/Camelot/MainMenuBarBagButtons.xml","Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua","Blizzard_SharedXML/GameRulesUtil.lua"}),
-    item("xp","XP-Leiste","MainStatusTrackingBarContainer",{"ExpStatusBarTemplate","StatusBarDividerTemplate"},xp,
-        variants({"keyboard","Tastatur · 20 Segmente"},{"gamepad","Gamepad · 10 Segmente"},
-            {"rested","Erholt · 42 bis 72 %"},{"reputation","Ruf · freundlich"},
-            {"max","Maximalstufe · verfolgter Ruf"},{"stacked","Ruf über XP · zwei Leisten"}),
+    item("xp","XP bar","MainStatusTrackingBarContainer",{"ExpStatusBarTemplate","StatusBarDividerTemplate"},xp,
+        variants({"keyboard","Keyboard · 20 segments"},{"gamepad","Gamepad · 10 segments"},
+            {"rested","Rested · 42 to 72%"},{"reputation","Reputation · Friendly"},
+            {"max","Max level · Tracked reputation"},{"stacked","Reputation above XP · Two bars"}),
         {"Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua","Blizzard_StatusTrackingBar/Shared/StatusTrackingManager.lua","Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua","Blizzard_EditMode/Shared/EditModeManager.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingManagerOverrides.lua","Blizzard_StatusTrackingBar/Mainline/ExpBarOverrides.lua","Blizzard_StatusTrackingBar/Mainline/ExpBar.xml","Blizzard_StatusTrackingBar/Shared/ExpBar.lua","Blizzard_StatusTrackingBar/Mainline/ReputationBarOverrides.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBar.xml"})
 }

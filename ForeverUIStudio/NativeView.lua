@@ -1,4 +1,5 @@
 local _, S=...
+local L = S.L
 local G=S.geometry
 
 -- Read one visible Blizzard tree once. All setters below receive newly created Studio objects.
@@ -21,7 +22,7 @@ local function resolvePath(path)
     return cur
 end
 local function public(v)
-    assert(not (issecretvalue and issecretvalue(v)),"Geschützter Clientwert")
+    if issecretvalue and issecretvalue(v) then error(L("Protected client value"),0) end
     return v
 end
 local function values(...)
@@ -30,7 +31,7 @@ local function values(...)
 end
 local function readObject(o)
     public(o)
-    assert(not public(o:IsForbidden()),"Region ist gesperrt")
+    if public(o:IsForbidden()) then error(L("Region is restricted"),0) end
 end
 local function sourceAnchors(o)
     local anchors={}
@@ -43,7 +44,7 @@ local function sourceAnchors(o)
     return anchors[1] and anchors or S.unavailable("Impliziter nativer Anker")
 end
 local function owned(target,parent)
-    assert(target and target:GetParent()==parent,"Kein isoliertes Widget verfügbar")
+    assert(target and target:GetParent()==parent,L("No isolated widget available"))
     return target
 end
 local function resetTexture(o,isMask)
@@ -66,8 +67,8 @@ function S.privateMap(scene,parent)
     local info=scene:atlasInfo("ui-hud-minimap-frame-generic-mask")
     local map=owned(CreateFrame("Minimap",nil,parent),parent)
     -- Only configure a distinct renderer. Do not write world zoom, tracking filters or CVars.
-    assert(map~=Minimap,"Kein zweiter Kartenrenderer verfügbar")
-    assert(info.file,"Kartenmaske ohne FileDataID")
+    assert(map~=Minimap,L("No second map renderer available"))
+    assert(info.file,L("Map mask has no FileDataID"))
     map:SetMaskTexture(info.file)
     map:EnableMouse(false)
     map:EnableMouseWheel(false)
@@ -105,7 +106,7 @@ local function moduleRoots(flags,tracking)
     local modules=S.actionModules
     if tracking then
         targets.reputation=S.statusContainer("reputation")
-        modules={{id="reputation",label="Rufleiste"},{id="xp",label="XP-Leiste"}}
+        modules={{id="reputation",label=L("Reputation bar")},{id="xp",label=L("XP bar")}}
     end
     for _,module in ipairs(modules) do
         local key=module.id
@@ -113,9 +114,9 @@ local function moduleRoots(flags,tracking)
             local path=targets[key]
             local ok,frame=pcall(function()
                 local f=path and resolvePath(path)
-                assert(f,"Original fehlt")
+                assert(f,L("Missing original"))
                 readObject(f)
-                assert(public(f:IsVisible()) and G.rect(f),"Original ausgeblendet")
+                assert(public(f:IsVisible()) and G.rect(f),L("Original hidden"))
                 return f
             end)
             if ok then
@@ -129,8 +130,14 @@ local function moduleRoots(flags,tracking)
     return sources,missing,table.concat(names," + ")
 end
 
+-- Keep the capture failure distinct from an arbitrary client error or frame name.
+function S.restrictedCapture(err)
+    return err==L("Protected client value") or err==L("Region is restricted")
+        or err==L("All readable regions are protected")
+end
+
 local function capture(s)
-    assert(not InCombatLockdown(),"Im Kampf pausiert")
+    if InCombatLockdown() then error(L("Paused in combat"),0) end
     s.pool=s.pool or {}
     for kind,bucket in pairs(s.pool) do
         for i=1,bucket.used do
@@ -183,21 +190,21 @@ local function capture(s)
     local sources,missing,original
     if s.variant.compareModules then
         sources,missing,name=moduleRoots(s.variant.compareModules,s.variant.tracking)
-        assert(sources[1],"Keine passende Originalleiste sichtbar")
+        assert(sources[1],L("No matching original bar visible"))
         original=sources[1].frame
     else
         if not customTarget and not customObj and s.item.id=="xp" then
             name=S.statusContainer("xp")
             if not name and s.variant.allowReputation then name=S.statusContainer("reputation") end
-            assert(name,s.variant.allowReputation and "Keine aktive XP- oder Rufleiste" or "XP-Leiste ist ausgeblendet")
+            assert(name,s.variant.allowReputation and L("No active XP or reputation bar") or L("XP bar is hidden"))
         end
         original=customObj or (s.item.catalog and S.resolveCatalogFrame(s.item,true)) or resolvePath(name)
     end
-    assert(original,"Originalframe fehlt: "..tostring(name))
+    assert(original,L("Missing original frame: ")..tostring(name))
     readObject(original)
     local hidden=not public(original:IsVisible())
-    if hidden and not s.item.catalog then error("Originalframe ist ausgeblendet: "..tostring(name)) end
-    local origin=assert(G.rect(original),"Native Framegeometrie nicht verfügbar")
+    if hidden and not s.item.catalog then error(L("Original frame is hidden: ")..tostring(name)) end
+    local origin=assert(G.rect(original),L("Native frame geometry unavailable"))
     for _,src in ipairs(sources or {}) do origin=G.union(origin,G.rect(src.frame)) end
     local unit=public(original:GetEffectiveScale())
     s.root:SetSize((origin.right-origin.left)/unit,(origin.bottom-origin.top)/unit)
@@ -217,7 +224,7 @@ local function capture(s)
         levels[z]=true
     end
     local function locate(o,copy,id,asset,role,reserve)
-        local box=assert(G.rect(o),"Keine lesbare Fläche")
+        local box=assert(G.rect(o),L("No readable area"))
         local k=public(o:GetEffectiveScale())/unit
         copy:SetScale(k)
         copy:SetSize((box.right-box.left)/unit/k,(box.bottom-box.top)/unit/k)
@@ -259,7 +266,7 @@ local function capture(s)
                 asset="path:"..raw
                 s.resources[asset]={type="filePath",path=raw}
             else
-                error("Kein auflösbares natives Texturbild")
+                error(L("Cannot resolve native texture"))
             end
         end
         t:SetTexCoord(values(o:GetTexCoord()))
@@ -314,9 +321,9 @@ local function capture(s)
             local text=public(o:GetText())
             if not text or text=="" then return end
             local font,size,flags=o:GetFont()
-            asset=assert(public(font),"Schriftdatei fehlt")
+            asset=assert(public(font),L("Missing font file"))
             copy=take("FontString",targetOwner)
-            assert(copy:SetFont(font,public(size),flags),"Schrift nicht verfügbar")
+            assert(copy:SetFont(font,public(size),flags),L("Font unavailable"))
             copy:SetText(text)
             copy:SetJustifyH(values(o:GetJustifyH()))
             copy:SetJustifyV(values(o:GetJustifyV()))
@@ -345,7 +352,7 @@ local function capture(s)
             if not success then copy:Hide() error(result) end
             asset=result
         else
-            error("Regionstyp "..kind)
+            error(L("Region type ")..kind)
         end
         local function finish()
             copy:SetDrawLayer(layer,sub)
@@ -358,7 +365,7 @@ local function capture(s)
                 local b=take("StatusBar",owner)
                 addLayer(barInfo.z+0.25,b)
                 locate(bar,b,id,asset,"statusbar",true)
-                assert(b:SetStatusBarTexture(copy),"Native Füllung nicht verfügbar")
+                assert(b:SetStatusBarTexture(copy),L("Native fill unavailable"))
                 b:SetOrientation(public(bar:GetOrientation()))
                 b:SetReverseFill(public(bar:GetReverseFill()))
                 b:SetMinMaxValues(values(bar:GetMinMaxValues()))
@@ -394,7 +401,7 @@ local function capture(s)
         -- Ignore parent scale here; every copied region is placed from common native coordinates.
         holder:SetAllPoints(s.root)
         if public(frame:DoesClipChildren()) then
-            local box=assert(G.rect(frame),"Clipping-Bereich fehlt")
+            local box=assert(G.rect(frame),L("Missing clipping area"))
             holder:ClearAllPoints()
             holder:SetSize((box.right-box.left)/unit,(box.bottom-box.top)/unit)
             holder:SetPoint("TOPLEFT",s.root,"TOPLEFT",(box.left-origin.left)/unit,(origin.top-box.top)/unit)
@@ -495,11 +502,11 @@ local function capture(s)
     end
     if #s.parts==0 then
         for _,entry in ipairs(omitted) do
-            if entry.reason:find("gesperrt",1,true) or entry.reason:find("Geschützt",1,true) then
-                error("Alle lesbaren Regionen sind geschützt")
+            if S.restrictedCapture(entry.reason) then
+                error(L("All readable regions are protected"),0)
             end
         end
-        error("Keine lesbaren sichtbaren Regionen")
+        error(L("No readable visible regions"),0)
     end
     local order={}
     for z in pairs(levels) do order[#order+1]=z end
@@ -517,7 +524,7 @@ function S.customItem(frameName,frameObj)
     if (not label or label=="") and frameObj then
         label=(frameObj.GetName and frameObj:GetName()) or (frameObj.GetParentKey and frameObj:GetParentKey()) or "PickedFrame"
     end
-    label=tostring(label or "Unbekannt")
+    label=tostring(label or L("Unknown"))
     local safeId=label:gsub("[^%w_%-]","_")
     local sources={
         mode="Freier Frame-Inspektor",
@@ -525,7 +532,7 @@ function S.customItem(frameName,frameObj)
     }
     local variant={
         id="frame_"..safeId,
-        label="Freier Frame · "..label,
+        label=L("Custom frame · ")..label, exportLabel="Freier Frame · "..label,
         capture=capture,
         isNative=true,
         customTarget=frameName,
@@ -534,7 +541,7 @@ function S.customItem(frameName,frameObj)
     }
     return {
         id="custom",
-        label="Freier Frame",
+        label=L("Custom frame"),
         native=label,
         templates={},
         variants={variant},
@@ -553,6 +560,6 @@ for _,item in ipairs(S.items) do
     sources.files={}
     for _,file in ipairs(item.sources.files) do sources.files[#sources.files+1]=file end
     for _,file in ipairs(nativeSourceFiles[item.id] or {}) do sources.files[#sources.files+1]=file end
-    item.variants[#item.variants+1]={id="native",label="Nativer Gesamtzustand",capture=capture,isNative=true,
+    item.variants[#item.variants+1]={id="native",label=L("Full native view"),exportLabel="Nativer Gesamtzustand",capture=capture,isNative=true,
         allowReputation=item.id=="xp",sources=sources}
 end

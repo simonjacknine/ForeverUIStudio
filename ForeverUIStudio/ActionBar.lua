@@ -1,17 +1,18 @@
 local _,S=...
+local L = S.L
 local G=S.geometry
 
 S.actionModules={
-    {id="main",label="Hauptleiste",default=true},
-    {id="micro",label="Mikromenü",default=true},
-    {id="keyring",label="Schlüsselbund",default=true},
-    {id="bags",label="Taschen und Rucksack",default=true},
-    {id="xp",label="XP-Leiste",default=true},
-    {id="left",label="Greif links",default=true},
-    {id="right",label="Greif rechts",default=true},
-    {id="bar2",label="ActionBar 2",default=false},
-    {id="bar3",label="ActionBar 3",default=false},
-    {id="page",label="Seitenumschaltung",default=false},
+    {id="main",label=L("Main bar"),default=true},
+    {id="micro",label=L("Micro menu"),default=true},
+    {id="keyring",label=L("Keyring"),default=true},
+    {id="bags",label=L("Bags and backpack"),default=true},
+    {id="xp",label=L("XP bar"),default=true},
+    {id="left",label=L("Left gryphon"),default=true},
+    {id="right",label=L("Right gryphon"),default=true},
+    {id="bar2",label=L("Action bar 2"),default=false},
+    {id="bar3",label=L("Action bar 3"),default=false},
+    {id="page",label=L("Page controls"),default=false},
 }
 function S.defaultActionModules()
     local result={}
@@ -22,9 +23,9 @@ end
 function S.copyActionModules(flags)
     local result=S.defaultActionModules()
     if flags~=nil then
-        assert(type(flags)=="table","Ungültige Aktionsleistenmodule")
+        assert(type(flags)=="table",L("Invalid action bar modules"))
         for key,value in pairs(flags) do
-            assert(result[key]~=nil and type(value)=="boolean","Unbekanntes Aktionsleistenmodul")
+            assert(result[key]~=nil and type(value)=="boolean",L("Unknown action bar module"))
             result[key]=value
         end
     end
@@ -103,7 +104,7 @@ local function iconMask(s,iconId,w,h,atlas)
 end
 
 local function public(value)
-    assert(not (issecretvalue and issecretvalue(value)), "Geschützter Aktionswert")
+    assert(not (issecretvalue and issecretvalue(value)), L("Protected action value"))
     return value
 end
 
@@ -170,7 +171,7 @@ local function actionState(s,key,slot,x,y)
     local info=public(api.GetActionCooldown(slot))
     if not info or not public(info.isActive) then return end
     local start,duration,rate=public(info.startTime),public(info.duration),public(info.modRate)
-    assert(G.number(start) and G.number(duration) and duration>0,"Cooldown nicht messbar")
+    assert(G.number(start) and G.number(duration) and duration>0,L("Cannot measure cooldown"))
     local id=key.."Cooldown"
     local cd=s.images[id] or CreateFrame("Cooldown",nil,s.root,"CooldownFrameTemplate")
     s.images[id]=cd

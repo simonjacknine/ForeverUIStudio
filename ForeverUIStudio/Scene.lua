@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 local G = S.geometry
 local Scene = {}
 Scene.__index=Scene
@@ -10,7 +11,7 @@ end
 
 function Scene:atlasInfo(atlas)
     local info=C_Texture.GetAtlasInfo(atlas)
-    assert(info and info.width>0 and info.height>0,"Atlas fehlt: "..atlas)
+    assert(info and info.width>0 and info.height>0,L("Missing atlas: ")..atlas)
     self.resources[atlas]={type="atlas",width=info.width,height=info.height,
         fileID=info.file or S.unavailable("Keine FileDataID gemeldet"),
         texCoords={left=info.leftTexCoord,right=info.rightTexCoord,top=info.topTexCoord,bottom=info.bottomTexCoord}}
@@ -43,7 +44,7 @@ end
 
 function Scene:font(id,font,text,w,h,justify,...)
     local f=self.root:CreateFontString(nil,"OVERLAY",font)
-    assert(f:GetFont(),"Font fehlt: "..font)
+    assert(f:GetFont(),L("Missing font: ")..font)
     f:SetJustifyH(justify)
     if w then f:SetWidth(w) end
     f:SetText(text)
@@ -71,8 +72,8 @@ function Scene:bar(id,atlas,w,h,value,...)
     self:atlasInfo(atlas)
     local b=CreateFrame("StatusBar",nil,self.root)
     b:SetSize(w,h)
-    assert(b:SetStatusBarTexture(atlas),"Balkentextur fehlt: "..atlas)
-    local fill=assert(b:GetStatusBarTexture(),"Balkentextur fehlt: "..atlas)
+    assert(b:SetStatusBarTexture(atlas),L("Missing bar texture: ")..atlas)
+    local fill=assert(b:GetStatusBarTexture(),L("Missing bar texture: ")..atlas)
     fill:SetSnapToPixelGrid(false)
     fill:SetTexelSnappingBias(0)
     b:SetMinMaxValues(0,100)
@@ -84,11 +85,11 @@ end
 function Scene:bounds()
     local ref,rects=nil,{}
     for i,part in ipairs(self.parts) do
-        local r=assert(G.rect(part.obj),"Geometrie fehlt: "..part.id)
+        local r=assert(G.rect(part.obj),L("Missing geometry: ")..part.id)
         rects[i]=r
         if part.role~="mask" and part.role~="layout" then ref=G.union(ref,r) end
     end
-    return assert(ref,"Referenz fehlt"),rects
+    return assert(ref,L("Missing reference")),rects
 end
 
 function Scene:center()

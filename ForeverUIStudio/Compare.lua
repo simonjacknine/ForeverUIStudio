@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 
 local function rectSize(r)
     return r.right - r.left, r.bottom - r.top
@@ -19,6 +20,24 @@ local function findNativeVariant(item)
     for _, v in ipairs(item.variants) do
         if v.id == "native" then return v end
     end
+end
+
+-- Render the same measurements for the UI and the stable schema 1 summary.
+local function summary(c,translate)
+    local text
+    if c.deltaWidthPx then
+        text=translate("Comparison: ΔW %+d px, ΔH %+d px · %d/%d regions"):format(
+            c.deltaWidthPx,c.deltaHeightPx,c.matchedCount,c.referenceRegionCount)
+    else
+        text=translate("Comparison: ΔW %+.2f, ΔH %+.2f UI · %d/%d regions"):format(
+            c.deltaWidthUI,c.deltaHeightUI,c.matchedCount,c.referenceRegionCount)
+    end
+    return c.status=="Unvollständig" and text..translate(" · Incomplete") or text
+end
+
+function S.comparisonText(c)
+    if c.summary then return summary(c,L) end
+    return L("Comparison: ")..S.displayText(c.reason)
 end
 
 function S.compare(scene, profile, canvas, target)
@@ -170,15 +189,7 @@ function S.compare(scene, profile, canvas, target)
         end
     end
 
-    local summary
-    if hasPx then
-        summary = ("Soll/Ist: ΔB %+d px, ΔH %+d px · %d/%d Regionen"):format(dwPx, dhPx, #matched, totalRef)
-    else
-        summary = ("Soll/Ist: ΔB %+.2f, ΔH %+.2f UI · %d/%d Regionen"):format(dwUI, dhUI, #matched, totalRef)
-    end
-
     local incomplete = #matched==0 or #onlyRef>0 or #onlyNative>0 or shadow.partial or scene.partial
-    if incomplete then summary=summary.." · Unvollständig" end
     local modules
     if shadow.variant.compareModules then
         modules={}
@@ -193,7 +204,7 @@ function S.compare(scene, profile, canvas, target)
             end
         end
     end
-    return {
+    local result = {
         status = incomplete and "Unvollständig" or "Abgeglichen",
         modules = modules,
         nativeProfileId = nativeProf.profileId,
@@ -215,6 +226,7 @@ function S.compare(scene, profile, canvas, target)
         onlyInReference = onlyRef[1] and onlyRef or S.array(),
         onlyInNative = onlyNative[1] and onlyNative or S.array(),
         overlayPixelRange = hasPx and nativeProf.reference.pixelRange or nil,
-        summary = summary,
     }
+    result.summary=summary(result,S.schemaText)
+    return result
 end

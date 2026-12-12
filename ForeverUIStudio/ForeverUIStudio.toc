@@ -1,9 +1,11 @@
 ## Interface: 16001
 ## Title: Forever UI Studio
-## Notes: Isolierte Forever-Referenzen und Geometrieexport für Skycoat
-## Version: 1.0.0
+## Notes: Inspect WoW Forever UI elements, design layouts and export geometry for Skycoat.
+## Notes-deDE: UI-Elemente von WoW Forever untersuchen, Layouts gestalten und Geometrie für Skycoat exportieren.
+## Version: 1.0.1
 ## SavedVariables: ForeverUIStudioDB
 ## X-AddonGazette: 1
+Locale.lua
 Geometry.lua
 Export.lua
 Scene.lua

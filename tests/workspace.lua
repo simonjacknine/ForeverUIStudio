@@ -1,5 +1,6 @@
 -- End-to-end regressions for the Studio workspace. No renderer is implied.
 local api=dofile("tests/client.lua")
+function GetLocale() return "deDE" end
 local S={}
 for line in io.lines("ForeverUIStudio/ForeverUIStudio.toc") do
     if line:match("%.lua$") then assert(loadfile("ForeverUIStudio/"..line))("ForeverUIStudio",S) end
@@ -212,7 +213,7 @@ assert(#d.nodes==6)
 local saved=d:exportJSON()
 assert(d:compareSaved(saved)=="Identische Ebenen und Verbindungen")
 d:nudge(d.nodes[1].id,4,0)
-assert(d:compareSaved(saved):find("anchor"))
+assert(d:compareSaved(saved):find("Anker"))
 d:checkpoint()
 assert(S.storage.db().draft)
 api.click("Bühne leeren")
@@ -263,7 +264,7 @@ local second=S.storage.exportAll(canvas,1)
 assert(#batch.saved==#second.saved and #api.objects==count,"batch must reuse scenes")
 -- Exercise the user path from the inspector, not a separately initialized stage.
 api.click("Inspektor")
-api.click("Action Bars  ·  Nicht verifiziert")
+api.click("Aktionsleisten  ·  Nicht verifiziert")
 api.click("Horizontal · 6") variant("ActionBar-Module")
 api.click("ActionBar-Module") variant("ActionBar 2")
 assert(profile().sample.modules.bar2)
@@ -272,7 +273,7 @@ assert(export.box:GetText():find('"bar2":true',1,true))
 api.click("Schließen")
 api.click("Design-Modus")
 api.click("Bühne leeren")
-api.click("PlayerFrame · Volle Balken") variant("Action Bars · ActionBar-Module")
+api.click("PlayerFrame · Volle Balken") variant("Aktionsleisten · ActionBar-Module")
 api.click("+ Element")
 assert(#d.nodes==1 and d.nodes[1].source.modules.bar2 and d.nodes[1].partMap.bar2Slot1)
 local first=d:exportJSON()

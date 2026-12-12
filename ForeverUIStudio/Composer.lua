@@ -1,4 +1,5 @@
 local _,S=...
+local L = S.L
 local Stage,G=S.design.Stage,S.geometry
 
 -- Compact history stores authoring data only. It never keeps widgets or native data alive.
@@ -35,13 +36,13 @@ end
 function Stage:travel(forward)
     local from=forward and self.redo or self.undo
     local to=forward and self.undo or self.redo
-    if not from or #from==0 then return false,"Keine weiteren Schritte" end
+    if not from or #from==0 then return false,L("No more steps") end
     local ok,err=pcall(self.importJSON,self,from[#from])
     if not ok then return false,err end
     push(to,self.current)
     self.current=table.remove(from)
     if #self.nodes>0 then S.storage.db().draft=self.current end
-    return true,forward and "Wiederholt" or "Rückgängig"
+    return true,forward and L("Redone") or L("Undone")
 end
 
 function Stage:pick(id,extend)
@@ -64,14 +65,14 @@ end
 function Stage:groupSelection()
     local nodes={}
     for _,n in ipairs(self.nodes) do if self:isSelected(n) then nodes[#nodes+1]=n end end
-    if #nodes<2 then return "Mit Strg + Klick weitere Ebenen auswählen" end
+    if #nodes<2 then return L("Ctrl + click to select more layers") end
     local group=nodes[1].group
     for _,n in ipairs(nodes) do if n.group~=group then group=nil break end end
     local key
-    if not group then key=self:uniqueId("Gruppe") end
+    if not group then key=self:uniqueId(L("Group")) end
     for _,n in ipairs(nodes) do n.group=key end
     self.selection={}
-    return key or "Gruppe aufgelöst"
+    return key or L("Group dissolved")
 end
 
 function Stage:tree()
@@ -87,7 +88,7 @@ function Stage:tree()
             local tag=string.rep("  ",depth)..(depth>0 and "↳ " or "")..n.id
             if n.anchor.targetPart then tag=tag.." → "..n.anchor.targetPart end
             if n.group then tag=tag.." ["..n.group.."]" end
-            if not n.visible then tag=tag.." (aus)" end
+            if not n.visible then tag=tag..L(" (off)") end
             rows[#rows+1]={node=n,label=tag}
             collect(n.id,depth+1)
         end
@@ -184,9 +185,9 @@ function Stage:saveComponent(name)
             part.nodes[#part.nodes+1]=spec
         end
     end
-    if #part.nodes==0 then return "Zuerst Ebenen auswählen" end
+    if #part.nodes==0 then return L("Select layers first") end
     components()[name]=S.json(part)
-    return "Komponente gespeichert · "..name
+    return L("Component saved · ")..name
 end
 
 function Stage:componentNames()
@@ -200,12 +201,12 @@ function Stage:insertComponent(name)
     local d=self:document()
     local part=S.design.decodeJSON(assert(components()[name]))
     local ids,groups={},{}
-    for _,n in ipairs(part.nodes) do ids[n.id]=self:uniqueId(n.source.itemId or "Teil") end
+    for _,n in ipairs(part.nodes) do ids[n.id]=self:uniqueId(n.source.itemId or L("Part")) end
     for _,n in ipairs(part.nodes) do
         n.id=ids[n.id]
         n.zIndex=#d.nodes+1
         if n.group then
-            groups[n.group]=groups[n.group] or self:uniqueId("Gruppe")
+            groups[n.group]=groups[n.group] or self:uniqueId(L("Group"))
             n.group=groups[n.group]
         end
         local a=n.anchor
@@ -216,19 +217,21 @@ function Stage:insertComponent(name)
     self:loadData(d)
     self:select(part.nodes[1].id)
     for _,n in ipairs(part.nodes) do self.selection[n.id]=true end
-    return "Komponente eingefügt · "..name
+    return L("Component inserted · ")..name
 end
 
 -- Rebuild out of sight. A module required by a connected anchor cannot disappear.
 function Stage:setActionModules(id,flags)
-    local node=assert(self.byId[id],"Ebene fehlt")
-    assert(node.source.modules and not node.source.subElement,"Ganze modulare Leiste wählen")
+    local node=assert(self.byId[id],L("Missing layer"))
+    assert(node.source.modules and not node.source.subElement,L("Select the entire modular bar"))
     local doc=self:document()
     doc.nodes[node.zIndex].source.modules=S.copyActionModules(flags)
     self:loadData(doc)
     self:select(id)
 end
 
+local fieldNames={visible=L("Visibility"),alpha=L("Opacity"),scale=L("Scale"),
+    group=L("Group"),zIndex=L("Layer order"),anchor=L("Anchor"),hiddenParts=L("Hidden parts")}
 function Stage:compareSaved(json)
     local saved=S.design.decodeJSON(json)
     local before,lines={},{}
@@ -241,10 +244,10 @@ function Stage:compareSaved(json)
             for _,key in ipairs({"visible","alpha","scale","group","zIndex","anchor","hiddenParts"}) do
                 local a,b=old[key],n[key]
                 if key=="hiddenParts" then a=S.array(a or {}) end
-                if S.json(a)~=S.json(b) then changes[#changes+1]=key end
+                if S.json(a)~=S.json(b) then changes[#changes+1]=fieldNames[key] end
             end
             for _,key in ipairs({"itemId","variantId","frameName","subElement","modules"}) do
-                if S.json(old.source[key])~=S.json(n.source[key]) then changes[#changes+1]="Quelle" break end
+                if S.json(old.source[key])~=S.json(n.source[key]) then changes[#changes+1]=L("Source") break end
             end
             if #changes>0 then lines[#lines+1]=n.id.."  ·  "..table.concat(changes,", ") end
         end
@@ -252,5 +255,5 @@ function Stage:compareSaved(json)
     end
     for id in pairs(before) do lines[#lines+1]="– "..id end
     table.sort(lines)
-    return #lines>0 and table.concat(lines,"\n") or "Identische Ebenen und Verbindungen"
+    return #lines>0 and table.concat(lines,"\n") or L("Identical layers and connections")
 end

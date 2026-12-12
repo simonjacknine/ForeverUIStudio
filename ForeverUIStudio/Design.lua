@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 local G = S.geometry
 
 local Design = {}
@@ -59,7 +60,7 @@ function Design.new(canvas)
     return setmetatable({
         canvas = canvas,
         root = root,
-        name = "Mein HUD-Layout",
+        name = L("My HUD layout"),
         nodes = {},        -- ordered array of node descriptors + live frames
         byId = {},         -- id -> node
         selectedId = nil,
@@ -105,7 +106,7 @@ function Stage:listSubElements(itemId, variantId, modules)
         end
     end
     temp.root:Hide()
-    return list,err or temp.sample.xpHiddenReason
+    return list,err or S.displayText(temp.sample.xpHiddenReason)
 end
 
 function Stage:buildNodeVisual(node)
@@ -116,10 +117,10 @@ function Stage:buildNodeVisual(node)
     else
         item, v = findItemAndVariant(node.source.itemId, node.source.variantId)
     end
-    assert(item and v, "Quelle nicht gefunden: " .. tostring(node.source.itemId or node.source.frameName))
+    assert(item and v, L("Source not found: ") .. tostring(node.source.itemId or node.source.frameName))
 
     for _, template in ipairs(item.templates or {}) do
-        assert(C_XMLUtil.GetTemplateInfo(template), "Vorlage fehlt: " .. template)
+        assert(C_XMLUtil.GetTemplateInfo(template), L("Missing template: ") .. template)
     end
 
     local key = item.id .. "." .. v.id
@@ -144,12 +145,12 @@ function Stage:buildNodeVisual(node)
     if v.isNative or v.id == "modular" then node.scene = scene end
     if build then (v.capture or item.build)(scene, v) end
     node.scene = scene
-    assert(#scene.parts>0,scene.sample.xpHiddenReason or "Mindestens ein sichtbares Modul auswählen")
+    assert(#scene.parts>0,S.displayText(scene.sample.xpHiddenReason) or L("Select at least one visible module"))
 
     local hiddenSet = {}
     for _, hid in ipairs(node.hiddenParts or {}) do hiddenSet[hid] = true end
 
-    for id in pairs(hiddenSet) do assert(scene.nodes[id], "Unbekannte Teilregion: " .. id) end
+    for id in pairs(hiddenSet) do assert(scene.nodes[id], L("Unknown region: ") .. id) end
     local visibleParts = {}
     if node.source.subElement then
         local keep = partMasksFor(scene, node.source.subElement)
@@ -178,7 +179,7 @@ function Stage:buildNodeVisual(node)
                 if part.obj and part.obj.Hide then part.obj:Hide() end
             end
         end
-        assert(found, "Sub-Element nicht gefunden: " .. tostring(node.source.subElement))
+        assert(found, L("Part not found: ") .. tostring(node.source.subElement))
     else
         for _, part in ipairs(scene.parts) do
             if hiddenSet[part.id] or (part.maskOwner and hiddenSet[part.maskOwner]) then
@@ -199,7 +200,7 @@ function Stage:buildNodeVisual(node)
         local r = part.role ~= "mask" and part.role ~= "layout" and G.rect(part.obj)
         if r then ref = G.union(ref, r) end
     end
-    local rootRect = assert(G.rect(scene.root), "Wurzel-Geometrie fehlt")
+    local rootRect = assert(G.rect(scene.root), L("Missing root geometry"))
     ref = ref or rootRect
     local s = scene.root:GetEffectiveScale()
     -- Anchors and exports use the unpadded rectangle, even for narrow dividers.
@@ -313,7 +314,7 @@ function Stage:release(node)
 end
 
 function Stage:addNode(opts)
-    assert(type(opts) == "table", "Ungültige Baustein-Optionen")
+    assert(type(opts) == "table", L("Invalid layer options"))
     local baseName = opts.id or opts.label
         or (opts.subElement and ((opts.itemId or "frame") .. "_" .. opts.subElement))
         or opts.itemId or opts.frameName or "element"
@@ -380,17 +381,17 @@ end
 
 function Stage:connect(nodeId, point, targetNodeId, targetPart, relativePoint, dx, dy)
     local node = self.byId[nodeId]
-    if not node then return false, "Element nicht gefunden" end
+    if not node then return false, L("Element not found") end
     targetNodeId = targetNodeId or "canvas"
     if targetNodeId ~= "canvas" then
-        if not self.byId[targetNodeId] then return false, "Zielelement nicht gefunden" end
+        if not self.byId[targetNodeId] then return false, L("Target element not found") end
         if self:wouldCreateCycle(nodeId, targetNodeId) then
-            return false, "Zyklische Verbindung nicht erlaubt (" .. nodeId .. " -> " .. targetNodeId .. ")"
+            return false, L("Cyclic connection not allowed (") .. nodeId .. " -> " .. targetNodeId .. ")"
         end
         if targetPart and targetPart ~= "" then
             local target = self.byId[targetNodeId]
             if not (target.partMap and target.partMap[targetPart]) then
-                return false, "Ziel-Sub-Element nicht gefunden: " .. tostring(targetPart)
+                return false, L("Target part not found: ") .. tostring(targetPart)
             end
         else
             targetPart = nil
@@ -413,7 +414,7 @@ end
 
 function Stage:unlinkToCanvas(nodeId)
     local node = self.byId[nodeId]
-    if not node or not node.frame then return false, "Element nicht gefunden" end
+    if not node or not node.frame then return false, L("Element not found") end
     local r = G.rect(node.frame)
     local rootR = G.rect(self.root)
     local dx, dy = 0, 0
@@ -495,12 +496,12 @@ end
 
 function Stage:extractSubElement(nodeId, partId, hideInSource)
     local source = self.byId[nodeId]
-    if not source then return nil, "Quell-Element nicht gefunden" end
+    if not source then return nil, L("Source element not found") end
     if source.source.subElement then
-        return nil, "Element ist bereits ein einzelnes Sub-Element"
+        return nil, L("Element is already a single part")
     end
     local part = source.partMap and source.partMap[partId]
-    if not part then return nil, "Sub-Element nicht gefunden: " .. tostring(partId) end
+    if not part then return nil, L("Part not found: ") .. tostring(partId) end
 
     -- Measure relative position of part to source frame so the detached sub-element stays aligned or offsets cleanly.
     local partRect = G.rect(part.obj)
@@ -553,7 +554,7 @@ end
 
 function Stage:duplicate(nodeId)
     local src = self.byId[nodeId]
-    if not src then return nil, "Element nicht gefunden" end
+    if not src then return nil, L("Element not found") end
     return self:addNode({
         itemId = src.source.itemId,
         variantId = src.source.variantId,
@@ -772,7 +773,7 @@ function Stage:serialize()
     return {
         schemaVersion = 1,
         type = "ForeverUIStudioDesign",
-        designName = self.name or "Unbenanntes Layout",
+        designName = self.name or L("Untitled layout"),
         client = {version = version, build = build, interface = interface},
         screenResolution = (G.number(sw) and G.number(sh)) and {width = sw, height = sh} or S.unavailable("Pixelkalibrierung"),
         baseUnitToPixels = factor or S.unavailable("Pixelkalibrierung"),
@@ -793,10 +794,10 @@ end
 function Stage:exportLua()
     local data = self:serialize()
     local lines = {
-        "-- Forever UI Studio · Design-Modus Export (" .. tostring(data.designName):gsub("[%c]", " ") .. ")",
-        "-- Topologisch sortiert: Eltern-Elemente werden immer vor verknüpften Kindern positioniert.",
+        L("-- Forever UI Studio · Design export (") .. tostring(data.designName):gsub("[%c]", " ") .. ")",
+        L("-- Sorted so parents are positioned before their linked children."),
         "local function ApplyForeverUIDesign(root, resolver)",
-        "    -- resolver(nodeSpec) muss den Ziel-Frame bzw. das Sub-Element für jeden Eintrag zurückgeben.",
+        L("    -- resolver(nodeSpec) must return the target frame or part for each entry."),
         "    local frames = {}",
     }
     local list = type(data.nodes) == "table" and data.nodes or {}
@@ -860,7 +861,7 @@ function Stage:exportLua()
 end
 
 local function assemble(self, data)
-    self.name = tostring(data.designName or "Geladenes Layout")
+    self.name = tostring(data.designName or L("Imported layout"))
     self.gridSnap = tonumber(data.gridSnap) or 0
     self.magnet = data.magnet == true
     local pendingAnchors = {}
@@ -907,32 +908,32 @@ end
 -- Stage imports out of sight. Even a late native capture or anchor failure must
 -- leave the current nodes, their anchors and the saved layout name untouched.
 function Stage:loadData(data)
-    assert(type(data) == "table" and type(data.nodes) == "table", "Ungültige Design-Daten")
-    assert(not data.schemaVersion or data.schemaVersion == 1, "Unbekannte Layoutversion")
-    assert(not data.nodeCount or data.nodeCount == #data.nodes, "Unvollständige Ebenenliste")
-    assert(data.gridSnap==nil or G.number(data.gridSnap) and data.gridSnap>=0, "Ungültiges Raster")
+    assert(type(data) == "table" and type(data.nodes) == "table", L("Invalid design data"))
+    assert(not data.schemaVersion or data.schemaVersion == 1, L("Unknown layout version"))
+    assert(not data.nodeCount or data.nodeCount == #data.nodes, L("Incomplete layer list"))
+    assert(data.gridSnap==nil or G.number(data.gridSnap) and data.gridSnap>=0, L("Invalid grid"))
     local ids = {}
     for i, n in pairs(data.nodes) do
-        assert(type(i) == "number" and i <= #data.nodes and type(n) == "table", "Ungültige Ebene")
-        assert(type(n.id) == "string" and n.id == sanitizeId(n.id) and n.id ~= "canvas" and not ids[n.id], "Ungültige oder doppelte ID")
+        assert(type(i) == "number" and i <= #data.nodes and type(n) == "table", L("Invalid layer"))
+        assert(type(n.id) == "string" and n.id == sanitizeId(n.id) and n.id ~= "canvas" and not ids[n.id], L("Invalid or duplicate ID"))
         ids[n.id] = true
-        assert(not n.group or type(n.group)=="string", "Ungültige Gruppe")
-        assert(n.visible==nil or type(n.visible)=="boolean","Ungültige Sichtbarkeit")
-        assert(n.hiddenParts==nil or type(n.hiddenParts)=="table","Ungültige Teilregionen")
+        assert(not n.group or type(n.group)=="string", L("Invalid group"))
+        assert(n.visible==nil or type(n.visible)=="boolean",L("Invalid visibility"))
+        assert(n.hiddenParts==nil or type(n.hiddenParts)=="table",L("Invalid regions"))
         local hidden={}
         for index,id in pairs(n.hiddenParts or {}) do
             assert(type(index)=="number" and index>=1 and index<=#n.hiddenParts and index%1==0
-                and type(id)=="string" and id~="native" and not hidden[id],"Ungültige Teilregion")
+                and type(id)=="string" and id~="native" and not hidden[id],L("Invalid region"))
             hidden[id]=true
         end
-        assert(not n.label or type(n.label)=="string", "Ungültiger Ebenenname")
+        assert(not n.label or type(n.label)=="string", L("Invalid layer name"))
         local a = n.anchor or {}
-        assert(G.points[a.point or "CENTER"] and G.points[a.relativePoint or "CENTER"], "Ungültiger Anker")
-        assert(G.number(a.dx or 0) and G.number(a.dy or 0), "Ungültiger Versatz")
+        assert(G.points[a.point or "CENTER"] and G.points[a.relativePoint or "CENTER"], L("Invalid anchor"))
+        assert(G.number(a.dx or 0) and G.number(a.dy or 0), L("Invalid offset"))
         assert(G.number(n.scale or 1) and (n.scale or 1) >= .25 and (n.scale or 1) <= 3 and G.number(n.alpha or 1)
-            and (n.alpha or 1) >= 0 and (n.alpha or 1) <= 1, "Ungültige Skalierung / Transparenz")
-        assert(type(n.source) == "table" and (type(n.source.itemId)=="string" or type(n.source.frameName)=="string"), "Fehlende Quelle")
-        assert(not n.source.frameName or type(n.source.frameName)=="string", "Ungültiger Frame")
+            and (n.alpha or 1) >= 0 and (n.alpha or 1) <= 1, L("Invalid scale or opacity"))
+        assert(type(n.source) == "table" and (type(n.source.itemId)=="string" or type(n.source.frameName)=="string"), L("Missing source"))
+        assert(not n.source.frameName or type(n.source.frameName)=="string", L("Invalid frame"))
     end
     self.pool = self.pool or {}
     local temp = self.spare or Design.new(self.canvas)
@@ -957,7 +958,7 @@ end
 
 -- Minimal Lua-5.1 JSON decoder so users can import shared ForeverUIStudioDesign JSON directly in-game.
 local function decodeJSON(str)
-    assert(type(str) == "string", "JSON-Text erwartet")
+    assert(type(str) == "string", L("Expected JSON text"))
     local pos, len = 1, #str
     local function skipWS()
         while pos <= len do
@@ -986,22 +987,22 @@ local function decodeJSON(str)
                 elseif esc == "u" then
                     local hex = str:sub(pos + 1, pos + 4)
                     local code = tonumber(hex, 16)
-                    assert(code, "Ungültige \\u-Sequenz")
+                    assert(code, L("Invalid \\u escape"))
                     pos = pos + 4
                     if code >= 0xD800 and code <= 0xDBFF then
-                        assert(str:sub(pos+1,pos+2) == "\\u", "Unvollständiges Unicode-Paar")
+                        assert(str:sub(pos+1,pos+2) == "\\u", L("Incomplete Unicode pair"))
                         local lo = tonumber(str:sub(pos+3,pos+6),16)
-                        assert(lo and lo >= 0xDC00 and lo <= 0xDFFF, "Ungültiges Unicode-Paar")
+                        assert(lo and lo >= 0xDC00 and lo <= 0xDFFF, L("Invalid Unicode pair"))
                         code, pos = 65536 + (code-0xD800)*1024 + lo-0xDC00, pos+6
                     end
-                    assert(code < 0xD800 or code > 0xDFFF, "Ungültiges Unicode-Zeichen")
+                    assert(code < 0xD800 or code > 0xDFFF, L("Invalid Unicode character"))
                     local function cont(n) return 128 + math.floor(n) % 64 end
                     if code < 128 then out[#out+1] = string.char(code)
                     elseif code < 2048 then out[#out+1] = string.char(192+math.floor(code/64),cont(code))
                     elseif code < 65536 then out[#out+1] = string.char(224+math.floor(code/4096),cont(code/64),cont(code))
                     else out[#out+1] = string.char(240+math.floor(code/262144),cont(code/4096),cont(code/64),cont(code)) end
                 else
-                    error("Unbekannte Escape-Sequenz: \\" .. tostring(esc))
+                    error(L("Unknown escape sequence: \\") .. tostring(esc))
                 end
                 pos = pos + 1
             else
@@ -1009,11 +1010,11 @@ local function decodeJSON(str)
                 pos = pos + 1
             end
         end
-        error("Nicht abgeschlossener JSON-String")
+        error(L("Unterminated JSON string"))
     end
     local function parseNumber()
         local numStr = str:match("^-?%d+%.?%d*[eE]?[+-]?%d*", pos)
-        assert(numStr and tonumber(numStr), "Ungültige JSON-Zahl an Position " .. pos)
+        assert(numStr and tonumber(numStr), L("Invalid JSON number at position ") .. pos)
         pos = pos + #numStr
         return tonumber(numStr)
     end
@@ -1025,12 +1026,12 @@ local function decodeJSON(str)
         while true do
             skipWS()
             local value = parseValue()
-            assert(value ~= nil, "Leerer Eintrag im JSON-Array")
+            assert(value ~= nil, L("Empty JSON array entry"))
             arr[#arr + 1] = value
             skipWS()
             local c = str:sub(pos, pos)
             if c == "]" then pos = pos + 1 return arr end
-            assert(c == ",", "Erwartet ',' oder ']' in JSON-Array")
+            assert(c == ",", L("Expected ',' or ']' in JSON array"))
             pos = pos + 1
         end
     end
@@ -1041,19 +1042,19 @@ local function decodeJSON(str)
         if str:sub(pos, pos) == "}" then pos = pos + 1 return obj end
         while true do
             skipWS()
-            assert(str:sub(pos, pos) == '"', "Erwartet Schlüssel-String in JSON-Objekt")
+            assert(str:sub(pos, pos) == '"', L("Expected a string key in JSON object"))
             local key = parseString()
-            assert(not keys[key], "Doppelter JSON-Schlüssel: " .. key)
+            assert(not keys[key], L("Duplicate JSON key: ") .. key)
             keys[key] = true
             skipWS()
-            assert(str:sub(pos, pos) == ":", "Erwartet ':' in JSON-Objekt")
+            assert(str:sub(pos, pos) == ":", L("Expected ':' in JSON object"))
             pos = pos + 1
             skipWS()
             obj[key] = parseValue()
             skipWS()
             local c = str:sub(pos, pos)
             if c == "}" then pos = pos + 1 return obj end
-            assert(c == ",", "Erwartet ',' oder '}' in JSON-Objekt")
+            assert(c == ",", L("Expected ',' or '}' in JSON object"))
             pos = pos + 1
         end
     end
@@ -1070,7 +1071,7 @@ local function decodeJSON(str)
     end
     local res = parseValue()
     skipWS()
-    assert(pos > len, "Unerwartete Zeichen nach JSON-Ende")
+    assert(pos > len, L("Unexpected characters after JSON"))
     return res
 end
 
@@ -1078,7 +1079,7 @@ Design.decodeJSON = decodeJSON
 
 function Stage:importJSON(text)
     local parsed = decodeJSON(text)
-    assert(type(parsed) == "table" and parsed.type == "ForeverUIStudioDesign", "Kein gültiges ForeverUIStudioDesign-JSON")
-    assert(type(parsed.nodes)=="table" and getmetatable(parsed.nodes)==getmetatable(S.array()), "Ebenenliste fehlt")
+    assert(type(parsed) == "table" and parsed.type == "ForeverUIStudioDesign", L("Invalid ForeverUIStudioDesign JSON"))
+    assert(type(parsed.nodes)=="table" and getmetatable(parsed.nodes)==getmetatable(S.array()), L("Missing layer list"))
     return self:loadData(parsed)
 end
