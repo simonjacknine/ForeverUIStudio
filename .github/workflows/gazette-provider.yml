@@ -1,19 +1,19 @@
 name: Validate AddonGazette provider
 
 on:
-  pull_request:
-    paths:
-      - ForeverUIStudio/GazetteProvider.lua
-      - ForeverUIStudio/ForeverUIStudio.toc
-      - .github/workflows/gazette-provider.yml
+  # The release workflow calls these checks for pull requests and tags.
+  workflow_call:
+  workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*']
     paths:
+      - CHANGELOG*.md
+      - .gazette/ForeverUIStudio.json
       - ForeverUIStudio/GazetteProvider.lua
       - ForeverUIStudio/ForeverUIStudio.toc
+      - tools/sync_gazette.py
       - .github/workflows/gazette-provider.yml
-  workflow_dispatch:
+      - .github/workflows/release-assets.yml
 
 permissions:
   contents: read
@@ -32,8 +32,28 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - uses: simonjacknine/addongazette@c66a089f24c39ee197f239cca356af005e049156 # 1.0.0
+      - name: Validate Studio registration and incremental imports
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
         with:
+          mode: validate
           provider: ForeverUIStudio/GazetteProvider.lua
           toc: ForeverUIStudio/ForeverUIStudio.toc
           locale: ${{ matrix.locale }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: matrix.locale == 'enUS' && github.ref_type != 'tag'
+        with:
+          node-version: '24'
+      - name: Preview both translations without reserving IDs
+        if: matrix.locale == 'enUS' && github.ref_type != 'tag'
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: preview
+          source: changelog
+          changelog: CHANGELOG.md
+          translations: deDE=CHANGELOG.de.md
+          content-locale: enUS
+          id-strategy: sequence
+          state: .gazette/ForeverUIStudio.json
+          history-limit: all
+          toc: ForeverUIStudio/ForeverUIStudio.toc
+          previous: ForeverUIStudio/GazetteProvider.lua

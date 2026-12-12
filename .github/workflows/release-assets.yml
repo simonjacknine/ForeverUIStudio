@@ -14,31 +14,81 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  gazette:
     if: github.event.repository.id == 1489759235
+    uses: ./.github/workflows/gazette-provider.yml
+  build:
+    needs: gazette
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Stage the final TOC and the release ID ledger
+        id: release
+        run: |
+          stage="$RUNNER_TEMP/gazette-stage"
+          mkdir "$stage"
+          cp ForeverUIStudio/ForeverUIStudio.toc .gazette/ForeverUIStudio.json "$stage/"
+          version="$(sed -n 's/^## Version: //p' "$stage/ForeverUIStudio.toc" | tr -d '\r')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # A hotfix changes the asset suffix, not the installed Gazette version.
+            [[ "${GITHUB_REF_NAME%-hotfix}" == "$tag" ]]
+            tag="$GITHUB_REF_NAME"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "archive=dist/ForeverUIStudio-${tag#v}.zip" >> "$GITHUB_OUTPUT"
+      - name: Generate bilingual Gazette data from the changelogs
+        id: gazette
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: generate
+          source: changelog
+          changelog: CHANGELOG.md
+          translations: deDE=CHANGELOG.de.md
+          content-locale: enUS
+          id-strategy: sequence
+          state: ${{ runner.temp }}/gazette-stage/ForeverUIStudio.json
+          history-limit: all
+          tag: ${{ steps.release.outputs.version }}
+          toc: ${{ runner.temp }}/gazette-stage/ForeverUIStudio.toc
+          previous: ForeverUIStudio/GazetteProvider.lua
+      - name: Check generated data and persistent IDs against the checkout
+        env:
+          GENERATED: ${{ steps.gazette.outputs.provider-path }}
+        run: |
+          python3 tools/sync_gazette.py --check-generated "$GENERATED"
+          cmp .gazette/ForeverUIStudio.json "$RUNNER_TEMP/gazette-stage/ForeverUIStudio.json"
       - name: Install Lua 5.1 test runner
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1
       - name: Run Lua and release tests
         run: python3 tools/run_tests.py
       - name: Build and verify installable ZIP and checksum
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != push ]; then
-            RELEASE_TAG="$(sed -n 's/^## Version: //p' ForeverUIStudio/ForeverUIStudio.toc | tr -d '\r' | sed 's/^/v/')"
-          fi
-          python3 tools/package_release.py "$RELEASE_TAG" dist
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: python3 tools/package_release.py "$RELEASE_TAG" dist
+      - name: Verify the exact packaged provider and TOC before upload
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: verify-zip
+          toc: ForeverUIStudio/ForeverUIStudio.toc
+          archive: ${{ steps.release.outputs.archive }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: forever-ui-studio-release
           path: dist/
           if-no-files-found: error
+          compression-level: 0
   attach:
     if: github.event_name == 'push'
     needs: build
@@ -47,7 +97,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: forever-ui-studio-release
           path: dist

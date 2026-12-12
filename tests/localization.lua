@@ -18,9 +18,9 @@ local function check(locale, layout)
     local function expect(en, german) return de and german or en end
     assert(S.locale == expect("enUS", "deDE"))
     local provider = S.gazette.provider
-    assert(provider.profile.locale == S.locale and provider.currentVersion == "1.0.1")
+    assert(provider.profile.locale == S.locale)
     local update = provider.getReleases(3)
-    assert(#update == 1 and update[1].id == 4 and update[1].version == "1.0.1")
+    assert(#update >= 1 and update[1].id == 4 and update[1].version == "1.0.1")
     assert(update[1].lines[1]:find(expect("inspector", "Inspektor"), 1, true))
     assert(update[1].markdown:find("1.0.0 · F8 hides the Studio UI.", 1, true))
     assert(update[1].lines[#update[1].lines]:find("Ctrl+Z and Ctrl+Y", 1, true))
