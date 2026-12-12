@@ -2,6 +2,8 @@
 ## Title: Forever UI Studio
 ## Notes: Isolierte Forever-Referenzen und Geometrieexport für Skycoat
 ## Version: 0.2.0
+## SavedVariables: ForeverUIStudioDB
+## X-AddonGazette: 1
 Geometry.lua
 Export.lua
 Scene.lua
@@ -11,5 +13,9 @@ Adapters.lua
 NativeView.lua
 FrameSources.lua
 FrameCatalog.lua
+Compare.lua
+Storage.lua
+Design.lua
 Rulers.lua
 Studio.lua
+GazetteProvider.lua

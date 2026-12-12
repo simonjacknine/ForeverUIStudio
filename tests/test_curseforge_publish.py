@@ -122,3 +122,35 @@ class PublisherTests(unittest.TestCase):
         checksums = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()}
         with self.assertRaisesRegex(pub.PublishError, 'TOC manifest'):
             pub.verify_asset(path, self.version, checksums, self.interfaces)
+
+    def test_release_zip_sets_posix_file_permissions(self):
+        path = self.folder / self.filename
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                self.assertEqual(info.external_attr >> 16, 0o644)
+
+    def test_version_resolution_filters_by_type_id_and_disambiguates_duplicates(self):
+        duplicate_rows = [
+            {'name': '1.60.1', 'id': 10, 'gameVersionTypeID': 999},
+            {'name': '1.60.1', 'id': 20, 'gameVersionTypeID': 777},
+        ]
+        pins_with_id = {'Forever': {'version': '1.60.1', 'interface': 16001, 'gameVersionTypeID': 777}}
+        self.assertEqual(pub.resolve_versions(duplicate_rows, pins_with_id, ('Forever',)), {'Forever': 20})
+
+        pins_plain = {'Forever': {'version': '1.60.1', 'interface': 16001}}
+        version_types = [
+            {'id': 999, 'name': 'WoW PTR', 'slug': 'wow-ptr'},
+            {'id': 777, 'name': 'WoW Forever', 'slug': 'wow-forever'},
+        ]
+        self.assertEqual(
+            pub.resolve_versions(duplicate_rows, pins_plain, ('Forever',), version_types),
+            {'Forever': 20},
+        )
+        # Ambiguous even with version types still fails closed.
+        ambiguous_types = [
+            {'id': 999, 'name': 'WoW Forever PTR', 'slug': 'wow-forever-ptr'},
+            {'id': 777, 'name': 'WoW Forever', 'slug': 'wow-forever'},
+        ]
+        with self.assertRaises(pub.PublishError):
+            pub.resolve_versions(duplicate_rows, pins_plain, ('Forever',), ambiguous_types)
+

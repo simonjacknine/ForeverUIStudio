@@ -2,23 +2,28 @@ local _, S = ...
 local G = S.geometry
 local function unavailable(reason) return {status="Nicht verfügbar",reason=reason} end
 S.unavailable = unavailable
+local arrayMT = {}
+function S.array(t) return setmetatable(t or {}, arrayMT) end
 local escaped = {['"']='\\"',['\\']='\\\\',['\n']='\\n',['\r']='\\r',['\t']='\\t'}
 local function quote(s)
-    return '"'..s:gsub('[%z\1-\31\\"]',function(c)
+    return '"'..tostring(s):gsub('[%z\1-\31\\"]',function(c)
         return escaped[c] or string.format("\\u%04x",c:byte())
     end)..'"'
 end
 local function encode(v,multiline)
     local separator=multiline and ",\n" or ","
+    if v==nil then return "null" end
     if type(v)=="string" then return quote(v) end
     if type(v)=="boolean" then return tostring(v) end
     if type(v)=="number" then
         assert(G.number(v),"Ungültige JSON-Zahl")
+        if v==0 then v=0 end
         return (("%.15g"):format(v):gsub(",","."))
     end
+    assert(type(v)=="table","Ungültiger JSON-Wert: "..type(v))
     local out={}
-    if v[1]~=nil then
-        for i,item in ipairs(v) do out[i]=encode(item,multiline) end
+    if getmetatable(v)==arrayMT or v[1]~=nil then
+        for i=1,#v do out[i]=encode(v[i],multiline) end
         return "["..table.concat(out,separator).."]"
     end
     for key,item in pairs(v) do out[#out+1]=quote(key)..":"..encode(item,multiline) end
@@ -48,15 +53,21 @@ function S.profile(scene,canvas,target)
     local scale=scene.root:GetEffectiveScale()
     local ref,rects=scene:bounds()
     local version,build,_,interface=GetBuildInfo()
+    local client={version=version,build=build,interface=interface}
+    if scene.buildStatus then client.buildStatus=scene.buildStatus end
     local missing={status="Nicht verifiziert",reason="Pixelkalibrierung"}
     local function area(r) return coordinates(r,ref,view,scale,factor) end
+    local hasRoot,screenRoot=pcall(G.rect,UIParent)
+    local originPx=(factor and hasRoot and screenRoot)
+        and {x=(view.left-screenRoot.left)*factor,y=(view.top-screenRoot.top)*factor} or missing
     local p={schemaVersion=1,profileId=scene.item.id.."."..scene.variant.id,
         verification="Nicht verifiziert",alphaContour={status="Nicht verifiziert",method="Nativer Screenshot erforderlich"},
-        client={version=version,build=build,interface=interface},sources=scene.variant.sources or scene.item.sources,
+        client=client,sources=scene.variant.sources or scene.item.sources,
         nativeFrame=scene.native or scene.item.native,templates=scene.item.templates[1] and scene.item.templates or unavailable("Kein virtuelles Template für diese Region"),variant=scene.variant.label,
         resources=scene.resources,referenceAnchor="TOPLEFT",referenceBox="Vereinigung der sichtbaren Teilregions-Bounds",
         widthUI=(ref.right-ref.left)/scale,heightUI=(ref.bottom-ref.top)/scale,
         previewSizeUI={width=canvas:GetWidth(),height=canvas:GetHeight()},
+        previewOriginPx=originPx,
         previewScale=scene.root:GetScale(),effectiveScale=scale/fitScale,globalUIScale=UIParent:GetEffectiveScale(),
         previewResolution=factor and G.cover(G.map(view,view,factor,factor)) or missing,
         screenResolution=(G.number(sw) and G.number(sh)) and {width=sw,height=sh} or missing,
@@ -81,12 +92,13 @@ function S.profile(scene,canvas,target)
         a.layoutAnchor=part.anchor
         a.nativeAnchors=part.sourceAnchors
         local nativePoints={}
+        local pointScale=part.obj:GetEffectiveScale()/scale
         for j=1,part.obj:GetNumPoints() do
             local which,relative,to,dx,dy=part.obj:GetPoint(j)
             local target=nodeIds[relative]
             local pos=G.point(a.normalized,which)
             nativePoints[j]={point=which,relative=target or S.unavailable("Impliziter Vorlagenanker"),
-                relativePoint=to,dxUI=dx,dyUI=dy,u=pos.x,v=pos.y,
+                relativePoint=to,dxUI=(dx or 0)*pointScale,dyUI=(dy or 0)*pointScale,u=pos.x,v=pos.y,
                 previewPx=factor and G.point(a.previewPx,which) or missing}
         end
         a.frameAnchors=nativePoints[1] and nativePoints or S.unavailable("Kein expliziter Regionsanker")
