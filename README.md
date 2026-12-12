@@ -60,7 +60,11 @@ Für den Originalvergleich zwei gleich große Vollbilder desselben Builds, derse
 
 ## AddonGazette
 
-Forever UI Studio unterstützt optional **[AddonGazette](https://github.com/simonjacknine/addongazette)** (API v1, `## X-AddonGazette: 1`). Ist AddonGazette installiert, erscheinen die Versionshinweise von Forever UI Studio automatisch im Katalog (`/gazette`) sowie – bei Abo – in den **Daily News** (auf Deutsch und Englisch, unabhängig von der Ladereihenfolge). Ohne AddonGazette läuft das Studio ohne Einschränkungen eigenständig weiter.
+**[AddonGazette](https://github.com/simonjacknine/addongazette)** ist optional. Öffne mit `/gazette` den Katalog und abonniere **Forever UI Studio** über den Stern, wenn du neue Versionshinweise in den **Daily News** lesen möchtest.
+
+Mit AddonGazette ab 1.0.0 kannst du die Hinweise zu Studio 1.0.0 nach neuen Funktionen, Verbesserungen und Fehlerbehebungen filtern. Suche beispielsweise nach `F8` mit dem Filter für neue Funktionen. Bei deutscher Spielsprache liefert das Studio deutsche Texte, sonst englische. Beim Sprachwechsel aktualisiert Gazette die archivierten Hinweise und behält den Lesestatus bei.
+
+Mit `/gazette check ForeverUIStudio` prüfst du nach dem Laden beider Addons die Registrierung. Die Integration verwendet weiterhin API v1 (`## X-AddonGazette: 1`) und liefert für ältere Versionen auch Markdown und Klartext. Ohne AddonGazette bleiben alle Studio-Funktionen verfügbar.
 
 ## Spielfenster und HUD durchsuchen
 
