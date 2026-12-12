@@ -69,6 +69,10 @@ local releasesEn = {
 local releases = isGerman and releasesDe or releasesEn
 
 local function addStudioUpdate(id, version, headline, lines, changes)
+    if changes then
+        lines = {}
+        for i, entry in ipairs(changes) do lines[i] = entry.text end
+    end
     releases[#releases + 1] = {
         id = id,
         version = version,
@@ -96,22 +100,36 @@ local function change(kind, de, en)
     return {type = kind, text = isGerman and de or en}
 end
 
-local changes = {
-    change("new", "F8 blendet die Studio-GUI aus. Esc oder der halbtransparente Button holt sie zurück.",
-        "F8 hides the Studio UI. Esc or the translucent button brings it back."),
-    change("improved", "58 Varianten, HUD-Filter, Solo-Ansicht und physische Messwerte für Alpha-Paare.",
-        "58 variants, HUD filters, solo preview and screen coordinates for alpha pairs."),
-    change("improved", "Neue Porträt- und Zielzustände, korrigierte Questanker und gestapelte Ruf- und XP-Leisten.",
-        "New portrait and target states, corrected quest anchors and stacked reputation and XP bars."),
-    change("fixed", "Der Designer erhält Masken und die Modulwahl. Der Katalog zeigt die letzte Erfassung an.",
-        "Design Mode preserves masks and action bar modules. The catalog shows the latest capture status."),
-    change("new", "Strg+Z und Strg+Y, Gruppen, Komponenten und geschützter Layout-Import.",
-        "Ctrl+Z and Ctrl+Y, groups, components and transactional layout import."),
+local englishNotes = {
+    "F8 hides the Studio UI. Esc or the translucent button brings it back.",
+    "58 variants, HUD filters, solo preview and screen coordinates for alpha pairs.",
+    "New portrait and target states, corrected quest anchors and stacked reputation and XP bars.",
+    "Design Mode preserves masks and action bar modules. The catalog shows the latest capture status.",
+    "Ctrl+Z and Ctrl+Y, groups, components and transactional layout import.",
 }
-local lines = {}
-for i, entry in ipairs(changes) do lines[i] = entry.text end
+local changes = {
+    change("new", "F8 blendet die Studio-GUI aus. Esc oder der halbtransparente Button holt sie zurück.", englishNotes[1]),
+    change("improved", "58 Varianten, HUD-Filter, Solo-Ansicht und physische Messwerte für Alpha-Paare.", englishNotes[2]),
+    change("improved", "Neue Porträt- und Zielzustände, korrigierte Questanker und gestapelte Ruf- und XP-Leisten.", englishNotes[3]),
+    change("fixed", "Der Designer erhält Masken und die Modulwahl. Der Katalog zeigt die letzte Erfassung an.", englishNotes[4]),
+    change("new", "Strg+Z und Strg+Y, Gruppen, Komponenten und geschützter Layout-Import.", englishNotes[5]),
+}
 addStudioUpdate(3, "1.0.0", isGerman and "Arbeitsfläche, Layout-Verlauf und neue Forever-Varianten"
-    or "Workspace, layout history and new Forever variants", lines, changes)
+    or "Workspace, layout history and new Forever variants", nil, changes)
+local update = {
+    change("new", "Inspektor, Design-Modus und Katalog sind auf Deutsch und Englisch verfügbar.",
+        "The inspector, design workspace and frame catalog are available in English and German."),
+    change("improved", "Deutsche Clients verwenden Deutsch. Bei allen anderen Spielsprachen sind Studio und Versionshinweise auf Englisch.",
+        "The Studio and patch notes default to English unless your WoW client is set to German."),
+    change("new", "Mit /foreverui here oder /foreverui hier untersuchst du den Frame unter dem Mauszeiger.",
+        "Use /foreverui here or /foreverui hier to inspect the frame under the cursor."),
+}
+-- Include the English recap with the new entry. Keep the archived ID 3 intact.
+for i, entry in ipairs(changes) do
+    update[#update + 1] = {type = entry.type, text = "1.0.0 · " .. englishNotes[i]}
+end
+addStudioUpdate(4, "1.0.1", isGerman and "Sprachauswahl und englischer Rückblick auf 1.0.0"
+    or "English and German localization and 1.0.0 highlights", nil, update)
 local installed = releases[#releases]
 
 local provider = {

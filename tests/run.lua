@@ -1,5 +1,6 @@
 -- From the checkout: lua5.1 tests/run.lua [--examples]
 local api=dofile("tests/client.lua")
+function GetLocale() return "deDE" end
 local S={}
 for line in io.lines("ForeverUIStudio/ForeverUIStudio.toc") do
     if line:match("%.lua$") then assert(loadfile("ForeverUIStudio/"..line))("ForeverUIStudio",S) end
@@ -623,7 +624,7 @@ do
     local drawn
     local draw=ruler.draw
     ruler.draw=function(self,p,...) drawn=p return draw(self,p,...) end
-    api.click("Action Bars  ·  Nicht verifiziert")
+    api.click("Aktionsleisten  ·  Nicht verifiziert")
     api.click("Horizontal · 6")
     local moduleChoice
     for _,entry in ipairs(api.lastMenu.items) do

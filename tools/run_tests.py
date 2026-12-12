@@ -138,6 +138,7 @@ def main() -> int:
         run_cmd.append("--examples")
     run_step(run_cmd, "Lua-Integrationstests")
     run_step([lua, "tests/workspace.lua"], "Arbeitsfläche 1.0")
+    run_step([lua, "tests/localization.lua"], "Lokalisierung und Sprachwechsel")
     check_examples_json()
 
     if not args.skip_python:

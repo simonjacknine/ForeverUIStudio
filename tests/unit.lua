@@ -1,7 +1,8 @@
 -- Offline Lua 5.1 unit tests for ForeverUIStudio core modules (Geometry, Export/JSON, Storage, Compare, Design).
 local api = dofile("tests/client.lua")
+function GetLocale() return "deDE" end
 local S = {}
-for _, file in ipairs({"Geometry", "Export", "Scene", "Adapters", "NativeView", "Compare", "Storage", "Design"}) do
+for _, file in ipairs({"Locale", "Geometry", "Export", "Scene", "Adapters", "NativeView", "Compare", "Storage", "Design"}) do
     assert(loadfile("ForeverUIStudio/" .. file .. ".lua"))("ForeverUIStudio", S)
 end
 

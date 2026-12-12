@@ -1,17 +1,21 @@
 # Forever UI Studio
 
+[English guide](README.en.md) · [Patch notes in English](CHANGELOG.md)
+
 Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt UI-Elemente aus dem lokalen Spielclient, bietet feste Beispielzustände für sechs HUD-Elemente und exportiert die gemessene Geometrie für Skycoat.
 
-## Installation und Bedienung · 1.0.0
+## Installation und Bedienung · 1.0.1
 
-Entpacke `ForeverUIStudio-1.0.0.zip` unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
+Das Studio verwendet auf einem deutschen WoW-Client automatisch Deutsch. Bei allen anderen Spielsprachen und bei fehlender Spracherkennung ist Englisch die Standardsprache. Texte aus dem laufenden Spiel, technische Frame-Namen und eigene Layoutnamen bleiben erhalten. Die Beschriftungen im JSON-Profilformat der Version 1 bleiben für bestehende Werkzeuge kompatibel.
+
+Entpacke `ForeverUIStudio-1.0.1.zip` unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
 
 | Taste oder Befehl | Wirkung |
 | --- | --- |
 | `F8` im Studio | Blendet Bedienelemente, Hilfe und Messung aus. Oben links bleibt ein Button mit 50 % Deckkraft sichtbar. Unter dem Mauszeiger wird er vollständig sichtbar. Erneutes F8 stellt die GUI wieder her. |
 | `Esc` oder **Studio · Esc** | Stellt die ausgeblendete GUI wieder her. Bei sichtbarer GUI schließt Esc das Studio, sofern kein Eingabefeld oder Untermenü offen ist. |
 | `/foreverui inspect PlayerFrame` | Öffnet einen Frame anhand seines Namens. |
-| `/foreverui hier` | Verwendet den Blizzard-Frame unter dem Mauszeiger. |
+| `/foreverui here` oder `/foreverui hier` | Verwendet den Blizzard-Frame unter dem Mauszeiger. |
 | **Picken** | Maus auf das Ziel bewegen und F8 drücken oder das zuletzt erfasste Ziel mit **Auswählen** übernehmen. Esc bricht den Picker ab. |
 | `/foreverui design` | Öffnet den Design-Modus. |
 | `Strg+Z` und `Strg+Y` | Macht im Design-Modus Änderungen rückgängig oder wiederholt sie. Texteingaben behalten ihre eigenen Shortcuts. |
@@ -36,7 +40,7 @@ Inspektor und Design-Modus zeigen für Katalogeinträge das Ergebnis der letzten
 ### Design-Modus
 
 - Suche über das Textfeld und öffne darunter die paginierte Quellenauswahl. **+ Element** fügt die gesamte Referenz hinzu. **+ Sub-Element** verwendet eine einzelne Teilregion. **Sub-Element auskoppeln** übernimmt zugehörige Verbindungen.
-- Für die modulare Leiste im Inspektor **Action Bars → ActionBar-Module** wählen, die Variante erneut anklicken und die Module auswählen. **+ Element** übernimmt die Auswahl für die modulare Quelle. **Module** ändert sie pro Ebene. Ist ein Anker von einem abzuschaltenden Modul abhängig, löse zuerst diese Verbindung.
+- Für die modulare Leiste im Inspektor **Aktionsleisten → ActionBar-Module** wählen, die Variante erneut anklicken und die Module auswählen. **+ Element** übernimmt die Auswahl für die modulare Quelle. **Module** ändert sie pro Ebene. Ist ein Anker von einem abzuschaltenden Modul abhängig, löse zuerst diese Verbindung.
 - Teilregionen behalten ihre Originalgröße, ihre Masken und die Position verbundener Elemente. Bei einer unvollständigen Kopie zeigen die Details die ausgelassenen Regionen. Der Design-Export speichert sie als `nodes[].omissions`.
 - Wähle Ebenen in der hierarchischen Liste oder direkt auf der Bühne. Umschalt überspringt einzelne Teilregionen. **Strg + Klick** erweitert die Auswahl. **Gruppieren / lösen** verbindet Ebenen für gemeinsames Ziehen und Umschalten der Sichtbarkeit. **Magnet** rastet beim Ziehen an Kanten, Mittelpunkten und Regionsankern ein. Das optionale Raster hat 4, 8 oder 16 UI-Einheiten Abstand.
 - Verbinde ein Element über seine neun Anker mit der Bühne, einer anderen Ebene oder einer Teilregion. Die Verbindung darf keinen Kreis bilden. X wächst nach rechts, Y nach oben. **Verbindung lösen** bewahrt die Position. **Vor** und **Zurück** ändern die Reihenfolge.
@@ -62,7 +66,7 @@ Für den Originalvergleich zwei gleich große Vollbilder desselben Builds, derse
 
 **[AddonGazette](https://github.com/simonjacknine/addongazette)** ist optional. Öffne mit `/gazette` den Katalog und abonniere **Forever UI Studio** über den Stern, wenn du neue Versionshinweise in den **Daily News** lesen möchtest.
 
-Mit AddonGazette ab 1.0.0 kannst du die Hinweise zu Studio 1.0.0 nach neuen Funktionen, Verbesserungen und Fehlerbehebungen filtern. Suche beispielsweise nach `F8` mit dem Filter für neue Funktionen. Bei deutscher Spielsprache liefert das Studio deutsche Texte, sonst englische. Beim Sprachwechsel aktualisiert Gazette die archivierten Hinweise und behält den Lesestatus bei.
+Der Eintrag für 1.0.1 enthält zusätzlich einen englischen Rückblick auf 1.0.0. Mit AddonGazette ab 1.0.0 kannst du die Hinweise ab Studio 1.0.0 nach neuen Funktionen, Verbesserungen und Fehlerbehebungen filtern. Suche beispielsweise nach `F8` mit dem Filter für neue Funktionen. Bei deutscher Spielsprache liefert das Studio deutsche Texte, sonst englische. Beim Sprachwechsel aktualisiert Gazette die archivierten Hinweise und behält den Lesestatus bei.
 
 Mit `/gazette check ForeverUIStudio` prüfst du nach dem Laden beider Addons die Registrierung. Die Integration verwendet weiterhin API v1 (`## X-AddonGazette: 1`) und liefert für ältere Versionen auch Markdown und Klartext. Ohne AddonGazette bleiben alle Studio-Funktionen verfügbar.
 
@@ -78,7 +82,7 @@ Mit `/foreverui hier` kannst du im Spiel den Blizzard-Frame unter dem Mauszeiger
 
 Ein Klick auf einen Elementnamen fügt ihn zur Ansicht hinzu oder wählt ihn aus. In der linken Menüleiste zeigt **Aktive Elemente** die Liste unabhängig vom Suchfilter. Scrolle für weitere Einträge, klicke zum Auswählen auf einen Namen oder entferne das jeweilige Element mit **×**. Ein Linksklick wählt ein sichtbares Element oder eine Teilregion aus. Umschalt + Ziehen verschiebt das ganze Element. Alt + Ziehen skaliert das ausgewählte Element (5–200 %). Position, Skalierung und Variante gelten pro Element. Messwerte und JSON beziehen sich auf die Auswahl, der Screenshot zeigt alle aktiven Elemente.
 
-Wähle **Action Bars → Variante → ActionBar-Module**. Die bisherigen isolierten ActionBar-Varianten bleiben auswählbar. Jedes Häkchen schaltet einen Baustein unabhängig ein oder aus. In der Startansicht folgen auf zwölf Aktionsplätze das Mikromenü, der Schlüsselbund und die Taschen mit Rucksack. Die XP-Leiste liegt über dieser Reihe, sofern der Client Erfahrung anzeigt. Bei Maximalstufe oder gesperrtem XP-Gewinn entfällt sie. Feste XP-Beispiele bleiben unabhängig davon abrufbar. Die beiden Greifen schließen sie links und rechts ab. ActionBar 2 und 3 liegen bei zugeschalteten Modulen nebeneinander über der XP-Leiste. Die Seitenumschaltung sitzt links der Hauptleiste. Beim Entfernen eines Bausteins rücken die übrigen zusammen. Das Studio zeichnet die Menü- und Taschensymbole aus den installierten WoW-Texturen. Das Charakterporträt, die angelegten Taschen und die Aktionssymbole kommen aus den Client-APIs. **Neu vermessen** aktualisiert diese Ansicht. Der JSON-Export enthält die Schalter unter `sample.modules`.
+Wähle **Aktionsleisten → Variante → ActionBar-Module**. Die bisherigen isolierten ActionBar-Varianten bleiben auswählbar. Jedes Häkchen schaltet einen Baustein unabhängig ein oder aus. In der Startansicht folgen auf zwölf Aktionsplätze das Mikromenü, der Schlüsselbund und die Taschen mit Rucksack. Die XP-Leiste liegt über dieser Reihe, sofern der Client Erfahrung anzeigt. Bei Maximalstufe oder gesperrtem XP-Gewinn entfällt sie. Feste XP-Beispiele bleiben unabhängig davon abrufbar. Die beiden Greifen schließen sie links und rechts ab. ActionBar 2 und 3 liegen bei zugeschalteten Modulen nebeneinander über der XP-Leiste. Die Seitenumschaltung sitzt links der Hauptleiste. Beim Entfernen eines Bausteins rücken die übrigen zusammen. Das Studio zeichnet die Menü- und Taschensymbole aus den installierten WoW-Texturen. Das Charakterporträt, die angelegten Taschen und die Aktionssymbole kommen aus den Client-APIs. **Neu vermessen** aktualisiert diese Ansicht. Der JSON-Export enthält die Schalter unter `sample.modules`.
 
 Die Menütransparenz startet bei 0 %. **Menütransparenz** und **Hintergrundtransparenz** lassen sich unabhängig zwischen 0 und 100 % einstellen. Das vollständig transparente Menü lässt sich mit Esc, F8 oder dem halbtransparenten Button zurückholen.
 
@@ -132,7 +136,7 @@ Die vollständige Offline-Prüfung (TOC-/XML-Validierung, `luac5.1`-Syntaxprüfu
   - macOS (Homebrew): `brew install lua@5.1`
   - Windows (Scoop): `scoop install lua51`
 - **Komplette Testsuite starten:** `python3 tools/run_tests.py` (mit `--examples` werden zusätzlich die Beispielprofile in `examples/profiles.json` neu erzeugt).
-- **Direkte Lua-Aufrufe:** `lua5.1 tests/unit.lua`, `lua5.1 tests/run.lua` und `lua5.1 tests/workspace.lua`.
+- **Direkte Lua-Aufrufe:** `lua5.1 tests/unit.lua`, `lua5.1 tests/run.lua`, `lua5.1 tests/workspace.lua` und `lua5.1 tests/localization.lua`.
 
 ### Erneuter Quellenabgleich
 

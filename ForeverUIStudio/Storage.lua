@@ -1,4 +1,5 @@
 local _, S = ...
+local L = S.L
 local Store = {}
 S.storage = Store
 
@@ -77,7 +78,7 @@ function Store.saveSettings(state)
 end
 
 function Store.saveProfile(profile)
-    assert(type(profile) == "table" and profile.profileId, "Ungültiges Profil zum Speichern")
+    assert(type(profile) == "table" and profile.profileId, L("Cannot save an invalid profile"))
     local db = ensureDB()
     local jsonText = S.json(profile, false)
     local entry = {
@@ -98,7 +99,7 @@ function Store.saveProfile(profile)
 end
 
 function Store.recordAlphaPair(profile)
-    assert(type(profile) == "table" and profile.profileId, "Ungültiges Profil für Alpha-Paar")
+    assert(type(profile) == "table" and profile.profileId, L("Invalid profile for alpha pair"))
     local db = ensureDB()
     local entry = Store.saveProfile(profile)
     local record = {
@@ -122,11 +123,11 @@ function Store.countProfiles()
 end
 
 function Store.saveDesign(stage)
-    assert(type(stage) == "table" and stage.serialize, "Ungültige Design-Bühne zum Speichern")
+    assert(type(stage) == "table" and stage.serialize, L("Cannot save an invalid canvas"))
     local db = ensureDB()
     local data = stage:serialize()
-    local key = tostring(data.designName or "Unbenanntes Layout"):match("^%s*(.-)%s*$")
-    if key == "" then key = "Unbenanntes Layout" end
+    local key = tostring(data.designName or L("Untitled layout")):match("^%s*(.-)%s*$")
+    if key == "" then key = L("Untitled layout") end
     data.designName = key
     local entry = {
         designName = key,
@@ -197,7 +198,7 @@ function Store.exportAll(canvas, scale, buildStatus, target, modules)
             local temp = cache[key]
             local ok, err = pcall(function()
                 for _, template in ipairs(item.templates) do
-                    assert(C_XMLUtil.GetTemplateInfo(template), "Vorlage fehlt: " .. template)
+                    assert(C_XMLUtil.GetTemplateInfo(template), L("Missing template: ") .. template)
                 end
                 local rebuild = not temp or v.isNative or v.id == "modular"
                 temp = temp or S.newScene(canvas, item, v)
@@ -208,7 +209,7 @@ function Store.exportAll(canvas, scale, buildStatus, target, modules)
                 temp.root:Show()
                 if rebuild then (v.capture or item.build)(temp, v) end
                 if v.id=="modular" then
-                    assert(#temp.parts>0,temp.sample.xpHiddenReason or "Keine aktiven Module")
+                    assert(#temp.parts>0,temp.sample.xpHiddenReason or L("No active modules"))
                 end
                 cache[key] = temp
                 temp.buildStatus = buildStatus
