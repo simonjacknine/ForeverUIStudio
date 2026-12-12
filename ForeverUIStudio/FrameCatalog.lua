@@ -1,6 +1,26 @@
 local _,S=...
 local sourceBase="https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566457fd2e95f59985d76/Interface/AddOns/"
+local hud={}
+for path in ([[
+    MainActionBar MultiBarBottomLeft MultiBarBottomRight PetActionBar StanceBar
+    PossessActionBar PlayerCastingBarFrame OverlayPlayerCastingBarFrame PetCastingBarFrame MinimapCluster
+    Minimap MinimapBackdrop PlayerFrame TargetFrame FocusFrame
+    PetFrame PartyFrame CompactPartyFrame CompactRaidFrameContainer BossTargetFrameContainer
+    Boss1TargetFrame EncounterBar PlayerPowerBarAlt TargetFramePowerBarAlt ExtraAbilityContainer
+    ExtraActionBarFrame ZoneAbilityFrame BuffFrame DebuffFrame TalkingHeadFrame
+    ChatFrame1 ChatFrame2 ChatFrame1Tab MainMenuBarVehicleLeaveButton LootFrame
+    GroupLootContainer GroupLootFrame1 GameTooltipDefaultContainer GameTooltip ShoppingTooltip1
+    ObjectiveTrackerFrame QuestObjectiveTracker AchievementObjectiveTracker ScenarioObjectiveTracker MicroMenuContainer
+    MicroMenu CharacterMicroButton BagsBar KeyRingButton MainMenuBarBackpackButton
+    MainStatusTrackingBarContainer SecondaryStatusTrackingBarContainer DurabilityFrame MirrorTimerContainer VehicleSeatIndicator
+    ArcheologyDigsiteProgressBar EssentialCooldownViewer UtilityCooldownViewer BuffIconCooldownViewer BuffBarCooldownViewer
+    PersonalResourceDisplayFrame PlayerFrameAlternatePowerBarArea ComboFrame DamageMeter RaidWarningFrame
+    MultiCastActionBarFrame TotemFrame MainActionBar.EndCaps QueueStatusButton QueueStatusFrame
+    LossOfControlFrame SwingTimerMainHandFrame SwingTimerOffHandFrame SwingTimerRangedFrame GamepadMainActionBarFrame
+    FocusFrameToT TargetFrameToT FocusFrameSpellBar TargetFrameSpellBar
+]]):gmatch("%S+") do hud[path]=true end
 local names={
+    CompactPartyFrame="Gruppe · kompakt",PlayerFrameAlternatePowerBarArea="Alternative Klassenressource",
     CharacterFrame="Charakterfenster",ContainerFrame1="Inventar · Rucksack",ContainerFrameCombinedBags="Inventar · kombinierte Taschen",
     ["PlayerSpellsFrame.SpellBookFrame"]="Zauberbuch",["PlayerSpellsFrame.TalentsFrame"]="Talente",
     ["PlayerSpellsFrame.SpecFrame"]="Spezialisierungen",PlayerSpellsFrame="Zauber und Talente",
@@ -10,8 +30,18 @@ local names={
     CompactRaidFrameContainer="Schlachtzug",BuffFrame="Buffs",DebuffFrame="Debuffs",
     LootFrame="Beutefenster",ChatFrame1="Chat",AuctionHouseFrame="Auktionshaus",BankFrame="Bank",
     MerchantFrame="Händler",TradeFrame="Handel",MailFrame="Post",GossipFrame="NPC-Dialog",
-    QuestFrame="Questdialog",FriendsFrame="Freundesliste",PVEFrame="Gruppensuche",
-    AchievementFrame="Erfolge",CollectionsJournal="Sammlungen",EncounterJournal="Abenteuerführer",
+    QuestFrame="Questdialog",FriendsFrame="Freundesliste",LFGParentFrame="Gruppensuche",
+    QueueStatusButton="Warteschlangensymbol",QueueStatusFrame="Warteschlangenstatus",BarberShopFrame="Friseur",
+    FocusFrameToT="Ziel des Fokus",TargetFrameSpellBar="Zauberleiste · Ziel",FocusFrameSpellBar="Zauberleiste · Fokus",
+    PetCastingBarFrame="Zauberleiste · Begleiter",ChatFrame1EditBox="Chat · Eingabefeld",
+    PetActionBar="Begleiterleiste",StanceBar="Haltungsleiste",PossessActionBar="Kontrollleiste",
+    BagsBar="Taschenleiste",MicroMenuContainer="Mikromenü",KeyRingButton="Schlüsselbund",
+    MainStatusTrackingBarContainer="Statusleiste · primär",SecondaryStatusTrackingBarContainer="Statusleiste · sekundär",
+    SwingTimerMainHandFrame="Schwungtimer · Haupthand",SwingTimerOffHandFrame="Schwungtimer · Nebenhand",
+    SwingTimerRangedFrame="Schwungtimer · Fernkampf",GamepadMainActionBarFrame="Gamepad-Aktionsleiste",
+    MirrorTimerContainer="Umgebungsleisten",TotemFrame="Totems",LossOfControlFrame="Kontrollverlust",
+    PersonalResourceDisplayFrame="Persönliche Ressourcen",GroupLootContainer="Gruppenbeute",
+    AchievementFrame="Erfolge",CollectionsJournal="Sammlungen",
     GameTooltip="Tooltip",DressUpFrame="Anprobe",DamageMeter="Schadensanzeige",DurabilityFrame="Haltbarkeit",
 }
 local openers={
@@ -22,7 +52,7 @@ local openers={
     FriendsFrame=function() ToggleFriendsFrame() end,
     AchievementFrame=function() ToggleAchievementFrame() end,
     CollectionsJournal=function() ToggleCollectionsJournal() end,
-    EncounterJournal=function() ToggleEncounterJournal() end,
+    LFGParentFrame=function() LFGVanilla_ShowFrame() end,
     GameMenuFrame=function() ToggleGameMenu() end,
     PlayerSpellsFrame=function() PlayerSpellsUtil.OpenToSpellBookTab() end,
     ["PlayerSpellsFrame.SpellBookFrame"]=function() PlayerSpellsUtil.OpenToSpellBookTab() end,
@@ -30,6 +60,10 @@ local openers={
     ["PlayerSpellsFrame.SpecFrame"]=function() PlayerSpellsUtil.OpenToClassSpecializationsTab() end,
 }
 local index={}
+function S.catalogItem(id)
+    local i=type(id)=="string" and index[id:match("^frame%.(.+)$")]
+    return i and S.items[i]
+end
 local function knownFrame(frame)
     if not frame or frame:IsForbidden() then return end
     local suffix=""
@@ -83,12 +117,36 @@ function S.openCatalogOriginal(item)
     return frame and not frame:IsForbidden() and frame:IsVisible()
 end
 
+-- Cache only the most recent explicit capture. Browsing the catalog must not
+-- load an addon, open a panel or read thousands of live frames.
+function S.previewStatus(item)
+    return item.previewStatus or "Ungeprüft"
+end
+
+local function captureCatalog(scene)
+    local item=scene.item
+    local ok,err=pcall(S.captureOriginal,scene)
+    if ok then
+        if scene.partial then item.previewStatus="Unvollständig"
+        elseif scene.sample.hidden then item.previewStatus="Nur Layout"
+        else item.previewStatus="Bereit" end
+        return
+    end
+    local reason=tostring(err):lower()
+    if reason:find("gesperrt",1,true) or reason:find("geschützt",1,true) then item.previewStatus="Geschützt"
+    elseif reason:find("kampf",1,true) then item.previewStatus="Pausiert"
+    elseif reason:find("keine lesbaren",1,true) and not (scene.sample and scene.sample.hidden) then
+        item.previewStatus="Kein lesbarer Inhalt"
+    else item.previewStatus="Original öffnen" end
+    error(err,0)
+end
+
 local function makeItem(path,addon,source,reference)
     local filename=source:match("Interface/AddOns/(.*)") or source
-    local item={id="frame."..path,label=names[path] or path,native=path,addon=addon,
+    local item={id="frame."..path,hud=hud[path],label=names[path] or path,native=path,addon=addon,
         reference=reference,templates={},opener=openers[path],catalog=true,
         sources={frameXML=sourceBase..filename,files={filename}},
-        variants={{id="native",label="Original vermessen",capture=S.captureOriginal}}}
+        variants={{id="native",label="Original vermessen",capture=captureCatalog,isNative=true}}}
     item.search=(item.label.." "..path.." "..addon):lower()
     return item
 end
@@ -128,7 +186,36 @@ local function registerRuntime(frame)
     return #S.items
 end
 
+-- The client composes these globals at runtime. Check identity before indexing,
+-- and resolve by name again when copying so a recycled child cannot go stale.
+local function addChild(child,addon,source)
+    if not child or child:IsForbidden() then return end
+    local name=child:GetName()
+    if not name or _G[name]~=child or index[name] then return end
+    hud[name]=true
+    S.items[#S.items+1]=makeItem(name,addon,addon.."/"..source)
+    index[name]=#S.items
+end
+
+local function registerChildren(name)
+    local owner=_G[name]
+    if not owner or owner:IsForbidden() then return end
+    if name=="TargetFrame" or name=="FocusFrame" then
+        addChild(owner.spellbar,"Blizzard_UnitFrame","Mainline/TargetFrame.lua")
+        addChild(owner.totFrame,"Blizzard_UnitFrame","Mainline/TargetFrame.lua")
+    else
+        for _,button in ipairs(owner.actionButtons or {}) do
+            pcall(addChild,button,"Blizzard_ActionBar","Shared/ActionBar.lua")
+        end
+    end
+end
+
 function S.refreshRuntimeCatalog()
+    S.initializeCatalog()
+    for _,owner in ipairs({"TargetFrame","FocusFrame","MainActionBar","StanceBar","PetActionBar","PossessActionBar",
+        "MultiBarBottomLeft","MultiBarBottomRight","MultiBarLeft","MultiBarRight","MultiBar5","MultiBar6","MultiBar7"}) do
+        pcall(registerChildren,owner)
+    end
     for _,frame in ipairs({UIParent:GetChildren()}) do pcall(registerRuntime,frame) end
     for name in pairs(UIPanelWindows or {}) do
         if not index[name] and _G[name] then pcall(registerRuntime,_G[name]) end
@@ -144,4 +231,52 @@ function S.frameUnderMouse()
         if id then return id end
         frame=frame:GetParent()
     end
+end
+
+-- Persist stable identifiers. The runtime catalog order depends on loaded panels.
+local function library()
+    local db=S.storage.db()
+    db.favorites=type(db.favorites)=="table" and db.favorites or {}
+    db.recent=type(db.recent)=="table" and db.recent or {}
+    return db
+end
+function S.remember(item)
+    local list=library().recent
+    for i=#list,1,-1 do if list[i]==item.id then table.remove(list,i) end end
+    table.insert(list,1,item.id)
+    if #list>24 then table.remove(list) end
+end
+function S.favorite(item,toggle)
+    local favorites=library().favorites
+    if toggle then favorites[item.id]=not favorites[item.id] or nil end
+    return favorites[item.id]
+end
+S.filters={"Alle","Favoriten","Zuletzt","Beispiele","Native Frames","HUD live"}
+function S.searchItems(query,filter)
+    local db=library()
+    local recent,matches={},{}
+    for rank,id in ipairs(db.recent) do recent[id]=rank end
+    query=(query or ""):lower()
+    for i,item in ipairs(S.items) do
+        local include=filter==1 or (filter==2 and db.favorites[item.id]) or (filter==3 and recent[item.id])
+            or (filter==4 and not item.catalog) or (filter==5 and item.catalog) or (filter==6 and item.hud)
+        if include and (query=="" or (item.search or (item.label.." "..item.native):lower()):find(query,1,true)) then
+            matches[#matches+1]=i
+        end
+    end
+    if filter==3 then
+        table.sort(matches,function(i,j) return recent[S.items[i].id]<recent[S.items[j].id] end)
+    elseif query~="" then
+        -- A runtime ActionButton1 must stay reachable ahead of inherited children
+        -- with names such as ExtraActionButton1.InterruptDisplay.
+        for rank,i in ipairs(matches) do
+            local item=S.items[i]
+            if item.native:lower()==query or item.label:lower()==query then
+                table.remove(matches,rank)
+                table.insert(matches,1,i)
+                break
+            end
+        end
+    end
+    return matches
 end

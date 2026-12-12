@@ -30,14 +30,17 @@ function S.rulers(canvas)
         if hoverBg then hoverBg:Hide() end
         if hoverLabel then hoverLabel:Hide() end
     end
+    local function pixelsPerUnit(profile)
+        local factor=profile.baseUnitToPixels
+        if type(factor)~="number" or factor<=0 then return end
+        return factor*f:GetEffectiveScale()/(profile.simulation and canvas:GetScale() or 1)
+    end
     function f:drawHover(profile,region)
         self:clearHover()
         if not profile or not region then return end
-        local factor=profile.baseUnitToPixels
         local b=region.pixelRange
-        if type(factor)~="number" or factor<=0 or not b or not b.left then return end
-        local k=factor*self:GetEffectiveScale()
-        if k<=0 then return end
+        local k=pixelsPerUnit(profile)
+        if not k or k<=0 or not b or not b.left then return end
         local w,h=self:GetWidth()*k,self:GetHeight()*k
         if w<=0 or h<=0 then return end
         for i=1,4 do
@@ -69,10 +72,8 @@ function S.rulers(canvas)
     function f:draw(profile,area,point,compareRange)
         clear(lines)
         clear(labels)
-        local factor=profile.baseUnitToPixels
-        if type(factor)~="number" or factor<=0 then return end
-        local k=factor*self:GetEffectiveScale()/(profile.simulation and canvas:GetScale() or 1)
-        if k<=0 then return end
+        local k=pixelsPerUnit(profile)
+        if not k or k<=0 then return end
         local w,h=self:GetWidth()*k,self:GetHeight()*k
         if w<=0 or h<=0 then return end
         local nl,nt=0,0
@@ -93,21 +94,26 @@ function S.rulers(canvas)
             t:ClearAllPoints()
             t:SetJustifyH(justify or "LEFT")
             t:SetPoint(anchorPoint or "TOPLEFT",self,"TOPLEFT",x/k,-y/k)
+            if t.SetTextColor then
+                local c=self.lightBackground and .07 or 1
+                t:SetTextColor(c,c,c)
+            end
             t:SetText(text)
             t:Show()
         end
+        local ink=self.lightBackground and .05 or 1
         local major=16
         while major/k<55 do major=major*2 end
         local minor=major/4
         for x=0,w,minor do
             local main=x%major==0
-            line(x,0,1,h,1,1,1,main and .25 or .09)
+            line(x,0,1,h,ink,ink,ink,main and .25 or .09)
             line(x,0,1,main and 9 or 4,.7,.8,.9,1)
             if main then label(x,x+3,2) end
         end
         for y=0,h,minor do
             local main=y%major==0
-            line(0,y,w,1,1,1,1,main and .25 or .09)
+            line(0,y,w,1,ink,ink,ink,main and .25 or .09)
             line(0,y,main and 9 or 4,1,.7,.8,.9,1)
             if main and y>0 then
                 label(y,3,y+1)
@@ -130,9 +136,25 @@ function S.rulers(canvas)
                 line(cr-2,y,2,seg,1,.25,.85,.95)
             end
         end
+        local cmp=profile.comparison
+        if cmp and cmp.matched then
+            for _,m in ipairs(cmp.matched) do
+                local r=m.nativePixelRange
+                if r and r.left and m.maxDeltaUI>.01 and (not area.id or area.id==m.referenceRegion) then
+                    local function edge(x,y,w,h) line(x,y,w,h,1,.28,.16,.95) end
+                    edge(r.left,r.top,r.width,2)
+                    edge(r.left,r.bottom-2,r.width,2)
+                    edge(r.left,r.top,2,r.height)
+                    edge(r.right-2,r.top,2,r.height)
+                end
+            end
+        end
         local b=area.pixelRange
         local l,t,r,d=b.left,b.top,b.right,b.bottom
-        local function mark(x,y,width,height) line(x,y,width,height,1,.74,.18,1) end
+        local function mark(x,y,width,height)
+            if self.lightBackground then line(x,y,width,height,.4,.15,.02,1)
+            else line(x,y,width,height,1,.74,.18,1) end
+        end
         mark(l,t,b.width,1)
         mark(l,d-1,b.width,1)
         mark(l,t,1,b.height)
@@ -206,13 +228,18 @@ function S.rulers(canvas)
             t:ClearAllPoints()
             t:SetJustifyH(justify or "LEFT")
             t:SetPoint(anchorPoint or "TOPLEFT",self,"TOPLEFT",x/k,-y/k)
+            if t.SetTextColor then
+                local c=self.lightBackground and .07 or 1
+                t:SetTextColor(c,c,c)
+            end
             t:SetText(text)
             t:Show()
         end
         -- Subtle design grid (highlights snap step if enabled).
         local stepPx=(data.gridSnap and data.gridSnap>0) and math.max(8,math.floor(data.gridSnap*k+0.5)) or math.max(24,math.floor(32*k+0.5))
-        for x=0,w,stepPx do line(x,0,1,h,1,1,1,.08) end
-        for y=0,h,stepPx do line(0,y,w,1,1,1,1,.08) end
+        local ink=self.lightBackground and 0 or 1
+        for x=0,w,stepPx do line(x,0,1,h,ink,ink,ink,.1) end
+        for y=0,h,stepPx do line(0,y,w,1,ink,ink,ink,.1) end
         -- Center crosshairs for Canvas origin.
         line(math.floor(w/2),0,1,h,.5,.75,1,.22)
         line(0,math.floor(h/2),w,1,.5,.75,1,.22)

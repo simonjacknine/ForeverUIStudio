@@ -9,6 +9,12 @@ local function normalizeId(id)
     return tail:lower()
 end
 
+local slotNames={Icon="icon",Rim="normaltexture",Checked="checkedtexture",Equipped="border",Key="hotkey",
+    Name="name",Count="count"}
+local function sameAsset(a,b)
+    return type(a)=="string" and type(b)=="string" and a:lower()==b:lower()
+end
+
 local function findNativeVariant(item)
     for _, v in ipairs(item.variants) do
         if v.id == "native" then return v end
@@ -38,6 +44,23 @@ function S.compare(scene, profile, canvas, target)
         shadow = S.newScene(canvas, scene.item, nativeVariant)
         scene.compareScene = shadow
     end
+    shadow.variant=nativeVariant
+    if scene.variant.id=="tot" then
+        shadow.variant={id="native",customTarget="TargetFrameToT"}
+    elseif scene.item.id=="minimap" and scene.variant.id=="fixed" then
+        shadow.variant={id="native",customTarget="MinimapCompassTexture"}
+    elseif scene.variant.id=="reputation" or scene.variant.id=="max" then
+        local found=S.statusContainer("reputation")
+        if not found then return S.unavailable("Rufleiste ist ausgeblendet") end
+        shadow.variant={id="native",customTarget=found}
+    elseif scene.variant.id=="stacked" then
+        shadow.variant={id="native",tracking=true,compareModules={xp=true,reputation=true}}
+    elseif scene.item.id=="xp" then
+        shadow.variant={id="native"} -- A lone reputation bar is not an XP comparison.
+    elseif scene.variant.id=="modular" then
+        shadow.variant={id="native",compareModules=scene.sample.modules}
+    end
+    shadow.offsetX, shadow.offsetY = scene.offsetX, scene.offsetY
     shadow.root:SetScale(scene.root:GetScale())
     shadow.root:Show()
     local ok, err = pcall(S.captureNative, shadow, nativeVariant)
@@ -70,23 +93,33 @@ function S.compare(scene, profile, canvas, target)
 
     local function matchRegion(refRegion)
         local refTail = normalizeId(refRegion.id)
-        -- 1. Prefer exact tail ID match.
+        local best, score, ambiguous
         for j, nr in ipairs(nativeProf.regions) do
-            if not usedNative[j] and nr.role ~= "mask" and nr.role ~= "layout" then
-                local nTail = normalizeId(nr.id)
-                if nTail == refTail or nTail:find(refTail, 1, true) then
-                    return j, nr
+            if not usedNative[j] and nr.role == refRegion.role and nr.module==refRegion.module then
+                local name = normalizeId(nr.id)
+                local resource = sameAsset(refRegion.resource,nr.resource)
+                local rank = name == refTail and 8 or name:find(refTail,1,true) and 4 or 0
+                rank = rank + (resource and 2 or 0)
+                -- Atlas names repeat across all 12 slots. Only count a matching
+                -- native button index within the same selected module.
+                local slot,suffix=refRegion.id:match("[Ss]lot(%d+)(%a*)$")
+                local button=slot and (nr.id:match("Button(%d+)%.") or nr.id:match("ButtonContainer(%d+)%.")
+                    or nr.id:match("%.slot(%d+)"))
+                if button and button~=slot then
+                    rank=0
+                elseif button then
+                    local field=slotNames[suffix] or (suffix=="" and (refRegion.module=="main" and "slotart" or "slotbackground"))
+                    if field and name==field then rank=rank+8
+                    elseif resource then rank=rank+4 end
+                end
+                if rank > 0 then
+                    if not score or rank > score then
+                        best, score, ambiguous = j, rank, false
+                    elseif rank == score then ambiguous = true end
                 end
             end
         end
-        -- 2. Fallback: shared non-generic resource (atlas/font).
-        if type(refRegion.resource) == "string" then
-            for j, nr in ipairs(nativeProf.regions) do
-                if not usedNative[j] and nr.role ~= "mask" and nr.role ~= "layout" and nr.resource == refRegion.resource then
-                    return j, nr
-                end
-            end
-        end
+        if best and not ambiguous then return best, nativeProf.regions[best] end
         return nil, nil
     end
 
@@ -106,15 +139,21 @@ function S.compare(scene, profile, canvas, target)
                 local localMax = math.max(math.abs(dl), math.abs(dt), math.abs(dw), math.abs(dh))
                 if localMax > maxAbsDeltaUI then maxAbsDeltaUI = localMax end
                 local item = {
+                    module = rr.module,
                     referenceRegion = rr.id,
                     nativeRegion = nr.id,
                     resource = rr.resource,
+                    referencePixelRange = rr.pixelRange,
+                    nativePixelRange = nr.pixelRange,
+                    maxDeltaUI = localMax,
                     deltaLeftUI = dl,
                     deltaTopUI = dt,
                     deltaWidthUI = dw,
                     deltaHeightUI = dh,
                 }
                 if rr.pixelRange and rr.pixelRange.left and nr.pixelRange and nr.pixelRange.left then
+                    item.deltaLeftPx = nr.pixelRange.left - rr.pixelRange.left
+                    item.deltaTopPx = nr.pixelRange.top - rr.pixelRange.top
                     item.deltaWidthPx = nr.pixelRange.width - rr.pixelRange.width
                     item.deltaHeightPx = nr.pixelRange.height - rr.pixelRange.height
                 end
@@ -138,12 +177,32 @@ function S.compare(scene, profile, canvas, target)
         summary = ("Soll/Ist: ΔB %+.2f, ΔH %+.2f UI · %d/%d Regionen"):format(dwUI, dhUI, #matched, totalRef)
     end
 
+    local incomplete = #matched==0 or #onlyRef>0 or #onlyNative>0 or shadow.partial or scene.partial
+    if incomplete then summary=summary.." · Unvollständig" end
+    local modules
+    if shadow.variant.compareModules then
+        modules={}
+        for key,on in pairs(shadow.variant.compareModules) do
+            if on then
+                local entry={frame=shadow.sample.modules[key],matched=0,total=0}
+                for _,r in ipairs(profile.regions) do
+                    if r.module==key and r.role~="mask" and r.role~="layout" then entry.total=entry.total+1 end
+                end
+                for _,r in ipairs(matched) do if r.module==key then entry.matched=entry.matched+1 end end
+                modules[key]=entry
+            end
+        end
+    end
     return {
-        status = "Abgeglichen",
+        status = incomplete and "Unvollständig" or "Abgeglichen",
+        modules = modules,
         nativeProfileId = nativeProf.profileId,
         nativeFrame = nativeProf.nativeFrame,
         referenceUI = {width = profile.widthUI, height = profile.heightUI},
         nativeUI = {width = nativeProf.widthUI, height = nativeProf.heightUI},
+        deltaLeftPx = hasPx and (nativeProf.reference.pixelRange.left - profile.reference.pixelRange.left) or nil,
+        deltaTopPx = hasPx and (nativeProf.reference.pixelRange.top - profile.reference.pixelRange.top) or nil,
+        omissions = shadow.sample.omissions,
         deltaWidthUI = dwUI,
         deltaHeightUI = dhUI,
         deltaWidthPx = dwPx,

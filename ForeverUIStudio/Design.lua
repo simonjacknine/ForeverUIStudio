@@ -12,12 +12,16 @@ local function copyTable(t)
 end
 
 local function findItemAndVariant(itemId, variantId)
-    for _, item in ipairs(S.items) do
-        if item.id == itemId then
-            for _, v in ipairs(item.variants) do
-                if v.id == variantId then return item, v end
-            end
-            return item, item.variants[1]
+    local item = S.catalogItem and S.catalogItem(itemId)
+    if not item then
+        for i=1,(S.catalogStart or #S.items+1)-1 do
+            if S.items[i].id==itemId then item=S.items[i] break end
+        end
+    end
+    if item then
+        if not variantId then return item,item.variants[1] end
+        for _,v in ipairs(item.variants) do
+            if v.id==variantId then return item,v end
         end
     end
     return nil, nil
@@ -27,7 +31,7 @@ local function partMasksFor(scene, partId)
     local keep = {[partId] = true}
     if not scene or not scene.parts then return keep end
     for _, part in ipairs(scene.parts) do
-        if part.role == "mask" and part.anchor and part.anchor.relative == partId then
+        if part.role == "mask" and part.maskOwner == partId then
             keep[part.id] = true
         end
     end
@@ -41,10 +45,11 @@ local function sanitizeId(raw, fallback)
 end
 
 local function luaQuote(s)
-    return '"' .. tostring(s):gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n") .. '"'
+    return string.format("%q", tostring(s):gsub("[\r\n]", " "))
 end
 
 local Stage = {}
+Design.Stage = Stage
 Stage.__index = Stage
 
 function Design.new(canvas)
@@ -69,16 +74,28 @@ function Stage:uniqueId(base)
     while true do
         local candidate = prefix .. "_" .. self.nextSeq
         self.nextSeq = self.nextSeq + 1
-        if not self.byId[candidate] then return candidate end
+        local used = self.byId[candidate]
+        if not used then
+            for _, n in ipairs(self.nodes) do
+                if n.group == candidate then used = true break end
+            end
+        end
+        if not used then return candidate end
     end
 end
 
-function Stage:listSubElements(itemId, variantId)
+function Stage:listSubElements(itemId, variantId, modules)
     local item, v = findItemAndVariant(itemId, variantId)
     if not item or not v then return {} end
-    local temp = S.newScene(self.root, item, v)
+    self.samples = self.samples or {}
+    local key = item.id .. "." .. v.id
+    local temp = self.samples[key] or S.newScene(self.root, item, v)
+    temp.modules = modules
+    local cached = self.samples[key] and not v.isNative and v.id ~= "modular"
     temp.root:Show()
-    local ok = pcall(v.capture or item.build, temp, v)
+    local ok,err = cached,nil
+    if not cached then ok,err=pcall(v.capture or item.build, temp, v) end
+    if ok or v.isNative or v.id == "modular" then self.samples[key] = temp end
     local list = {}
     if ok then
         for _, part in ipairs(temp.parts) do
@@ -88,7 +105,7 @@ function Stage:listSubElements(itemId, variantId)
         end
     end
     temp.root:Hide()
-    return list
+    return list,err or temp.sample.xpHiddenReason
 end
 
 function Stage:buildNodeVisual(node)
@@ -105,21 +122,34 @@ function Stage:buildNodeVisual(node)
         assert(C_XMLUtil.GetTemplateInfo(template), "Vorlage fehlt: " .. template)
     end
 
-    local holder = CreateFrame("Frame", nil, self.root)
+    local key = item.id .. "." .. v.id
+    self.pool = self.pool or {}
+    local bucket = self.pool[key] or {}
+    self.pool[key] = bucket
+    local scene = table.remove(bucket)
+    local holder = scene and scene.root:GetParent() or CreateFrame("Frame", nil, self.root)
+    node.frame, node.poolKey = holder, key
+    holder:SetParent(self.root)
+    holder:SetScale(1)
+    holder:ClearAllPoints()
     holder:SetPoint("CENTER", self.root, "CENTER", 0, 0)
     holder:SetSize(64, 64)
-
-    local scene = S.newScene(holder, item, v)
+    holder:Show()
+    local build = not scene or v.isNative or v.id == "modular"
+    scene = scene or S.newScene(holder, item, v)
+    scene.item, scene.variant, scene.modules = item, v, node.source.modules
     scene.root:Show()
-    local ok, err = pcall(v.capture or item.build, scene, v)
-    if not ok then
-        holder:Hide()
-        error(err)
-    end
+    -- Live capture clears its mutable regions before retrying. Keep even a failed
+    -- native scene in the pool so repeated attempts do not leak new WoW frames.
+    if v.isNative or v.id == "modular" then node.scene = scene end
+    if build then (v.capture or item.build)(scene, v) end
+    node.scene = scene
+    assert(#scene.parts>0,scene.sample.xpHiddenReason or "Mindestens ein sichtbares Modul auswählen")
 
     local hiddenSet = {}
     for _, hid in ipairs(node.hiddenParts or {}) do hiddenSet[hid] = true end
 
+    for id in pairs(hiddenSet) do assert(scene.nodes[id], "Unbekannte Teilregion: " .. id) end
     local visibleParts = {}
     if node.source.subElement then
         local keep = partMasksFor(scene, node.source.subElement)
@@ -151,7 +181,7 @@ function Stage:buildNodeVisual(node)
         assert(found, "Sub-Element nicht gefunden: " .. tostring(node.source.subElement))
     else
         for _, part in ipairs(scene.parts) do
-            if hiddenSet[part.id] then
+            if hiddenSet[part.id] or (part.maskOwner and hiddenSet[part.maskOwner]) then
                 if part.obj and part.obj.Hide then part.obj:Hide() end
             else
                 if part.obj and part.obj.Show then part.obj:Show() end
@@ -164,15 +194,16 @@ function Stage:buildNodeVisual(node)
 
     -- Compute tight bounding box of the visible parts inside scene.root and align holder tightly to it.
     local ref
-    for _, part in ipairs(visibleParts) do
-        local r = G.rect(part.obj)
+    -- Keep the original anchor box when a child is detached, also after loading.
+    for _, part in ipairs(node.source.subElement and visibleParts or scene.parts) do
+        local r = part.role ~= "mask" and part.role ~= "layout" and G.rect(part.obj)
         if r then ref = G.union(ref, r) end
     end
     local rootRect = assert(G.rect(scene.root), "Wurzel-Geometrie fehlt")
     ref = ref or rootRect
     local s = scene.root:GetEffectiveScale()
-    local w = math.max(8, (ref.right - ref.left) / s)
-    local h = math.max(8, (ref.bottom - ref.top) / s)
+    -- Anchors and exports use the unpadded rectangle, even for narrow dividers.
+    local w, h = (ref.right - ref.left) / s, (ref.bottom - ref.top) / s
     holder:SetSize(w, h)
 
     local dx = (rootRect.left - ref.left) / s
@@ -251,6 +282,7 @@ function Stage:applyLayout()
         local f = node.frame
         if f then
             f:SetScale(node.scale or 1)
+            if node.scene.onScale then node.scene:onScale() end
             f:SetAlpha(node.alpha or 1)
             f:SetFrameLevel(baseLevel + (node.zIndex or 1) * 4)
             if node.visible == false then
@@ -269,6 +301,17 @@ function Stage:applyLayout()
     end
 end
 
+function Stage:release(node)
+    if not node.frame then return end
+    node.frame:Hide()
+    node.frame:ClearAllPoints()
+    if node.scene and node.poolKey then
+        local bucket = self.pool[node.poolKey]
+        bucket[#bucket + 1] = node.scene
+    end
+    node.frame = nil
+end
+
 function Stage:addNode(opts)
     assert(type(opts) == "table", "Ungültige Baustein-Optionen")
     local baseName = opts.id or opts.label
@@ -281,17 +324,19 @@ function Stage:addNode(opts)
             label = opts.subElement and (opts.frameName .. " · " .. opts.subElement) or opts.frameName
         else
             local item = findItemAndVariant(opts.itemId, opts.variantId)
-            local baseLabel = item and item.name or tostring(opts.itemId)
+            local baseLabel = item and item.label or tostring(opts.itemId)
             label = opts.subElement and (baseLabel .. " · " .. opts.subElement) or baseLabel
         end
     end
     local node = {
         id = id,
         label = label,
+        group = opts.group,
         source = {
             kind = opts.frameName and "custom" or "catalog",
             itemId = opts.itemId,
             variantId = opts.variantId,
+            modules = opts.variantId=="modular" and S.copyActionModules(opts.modules) or nil,
             frameName = opts.frameName,
             frameObj = opts.frameObj,
             subElement = opts.subElement,
@@ -310,10 +355,11 @@ function Stage:addNode(opts)
         hiddenParts = copyTable(opts.hiddenParts or {}),
     }
 
-    self:buildNodeVisual(node)
+    local ok, err = pcall(self.buildNodeVisual, self, node)
+    if not ok then self:release(node) error(err, 0) end
     self.nodes[#self.nodes + 1] = node
     self.byId[id] = node
-    self.selectedId = id
+    self.selectedId, self.selection = id, {}
     self:applyLayout()
     return node
 end
@@ -323,6 +369,7 @@ function Stage:getSelected()
 end
 
 function Stage:select(id)
+    self.selection = {}
     if id and self.byId[id] then
         self.selectedId = id
     else
@@ -385,6 +432,7 @@ end
 function Stage:setOffset(nodeId, dx, dy, snap)
     local node = self.byId[nodeId]
     if not node then return false end
+    if not G.number(dx) or not G.number(dy) then return false end
     local step = snap and self.gridSnap or 0
     if step and step > 0 then
         dx = math.floor(dx / step + 0.5) * step
@@ -460,21 +508,14 @@ function Stage:extractSubElement(nodeId, partId, hideInSource)
     local dx, dy = 16, 0
     if partRect and srcRect then
         local s = source.frame:GetEffectiveScale()
-        dx = math.floor(((partRect.left - srcRect.left) / s) * 10 + 0.5) / 10
-        dy = math.floor(((srcRect.top - partRect.top) / s) * 10 + 0.5) / 10
-    end
-
-    if hideInSource ~= false then
-        source.hiddenParts = source.hiddenParts or {}
-        local exists = false
-        for _, h in ipairs(source.hiddenParts) do if h == partId then exists = true break end end
-        if not exists then source.hiddenParts[#source.hiddenParts + 1] = partId end
-        if part.obj and part.obj.Hide then part.obj:Hide() end
+        dx = (partRect.left - srcRect.left) / s
+        dy = (srcRect.top - partRect.top) / s
     end
 
     local created = self:addNode({
         itemId = source.source.itemId,
         variantId = source.source.variantId,
+        modules = source.source.modules,
         frameName = source.source.frameName,
         frameObj = source.source.frameObj,
         subElement = partId,
@@ -489,6 +530,24 @@ function Stage:extractSubElement(nodeId, partId, hideInSource)
             dy = dy,
         },
     })
+    if hideInSource ~= false then
+        source.hiddenParts = source.hiddenParts or {}
+        local exists = false
+        for _, h in ipairs(source.hiddenParts) do if h == partId then exists = true break end end
+        if not exists then source.hiddenParts[#source.hiddenParts + 1] = partId end
+        if part.obj and part.obj.Hide then part.obj:Hide() end
+        source.partMap[partId] = nil
+        for i, v in ipairs(source.visibleParts) do
+            if v.id == partId then table.remove(source.visibleParts, i) break end
+        end
+        for _, other in ipairs(self.nodes) do
+            local a = other.anchor
+            if a.targetNode == source.id and a.targetPart == partId then
+                a.targetNode, a.targetPart = created.id, nil
+            end
+        end
+        self:applyLayout()
+    end
     return created
 end
 
@@ -498,6 +557,7 @@ function Stage:duplicate(nodeId)
     return self:addNode({
         itemId = src.source.itemId,
         variantId = src.source.variantId,
+        modules = src.source.modules,
         frameName = src.source.frameName,
         frameObj = src.source.frameObj,
         subElement = src.source.subElement,
@@ -528,7 +588,7 @@ function Stage:remove(nodeId)
             self:unlinkToCanvas(other.id)
         end
     end
-    if removed.frame then removed.frame:Hide() end
+    self:release(removed)
     table.remove(self.nodes, idx)
     self.byId[nodeId] = nil
     if self.selectedId == nodeId then
@@ -540,9 +600,10 @@ end
 
 function Stage:clear()
     for _, n in ipairs(self.nodes) do
-        if n.frame then n.frame:Hide() end
+        self:release(n)
     end
     self.nodes = {}
+    self.selection = {}
     self.byId = {}
     self.selectedId = nil
 end
@@ -553,12 +614,23 @@ function Stage:hitTest(rx, ry, wholeOnly)
         local node = self.nodes[i]
         if node.visible ~= false and node.frame and (not wholeOnly or not node.source.subElement) then
             local r = G.rect(node.frame)
-            if r and rx >= r.left and rx <= r.right and ry >= r.top and ry <= r.bottom then
-                hits[#hits + 1] = node.id
+            if r then
+                local minSize = 8 * node.frame:GetEffectiveScale()
+                local px = math.max(0, minSize - (r.right - r.left)) / 2
+                local py = math.max(0, minSize - (r.bottom - r.top)) / 2
+                if rx >= r.left-px and rx < r.right+px and ry >= r.top-py and ry < r.bottom+py then
+                    hits[#hits + 1] = node.id
+                end
             end
         end
     end
     return hits
+end
+
+function Stage:isSelected(node)
+    local primary = self:getSelected()
+    return primary and (node == primary or (primary.group and node.group == primary.group)
+        or (self.selection and self.selection[node.id])) or false
 end
 
 function Stage:overlayData()
@@ -581,7 +653,7 @@ function Stage:overlayData()
                 out.nodes[#out.nodes + 1] = {
                     id = node.id,
                     label = node.label,
-                    selected = (node.id == self.selectedId),
+                    selected = self:isSelected(node),
                     isSubElement = node.source.subElement ~= nil,
                     pixelRange = G.cover(px),
                     previewPx = px,
@@ -656,17 +728,21 @@ function Stage:serialize()
         exportedNodes[idx] = {
             id = node.id,
             label = node.label,
+            group = node.group,
             zIndex = node.zIndex or idx,
             source = {
                 kind = node.source.kind,
                 itemId = node.source.itemId,
                 variantId = node.source.variantId,
+                modules = node.source.modules,
                 frameName = node.source.frameName,
                 subElement = node.source.subElement,
             },
             scale = node.scale or 1,
             alpha = node.alpha or 1,
             visible = node.visible ~= false,
+            partial = node.scene.partial or false,
+            omissions = node.scene.sample.omissions and copyTable(node.scene.sample.omissions) or S.array(),
             nativeSizeUI = {width = node.nativeWidth or 0, height = node.nativeHeight or 0},
             hiddenParts = node.hiddenParts and node.hiddenParts[1] and copyTable(node.hiddenParts) or S.array(),
             availableSubElements = subIds[1] and subIds or S.array(),
@@ -701,6 +777,7 @@ function Stage:serialize()
         screenResolution = (G.number(sw) and G.number(sh)) and {width = sw, height = sh} or S.unavailable("Pixelkalibrierung"),
         baseUnitToPixels = factor or S.unavailable("Pixelkalibrierung"),
         gridSnap = self.gridSnap,
+        magnet = self.magnet or false,
         compositeBoundsUI = {width = compW, height = compH},
         nodeCount = #exportedNodes,
         connectionCount = #exportedConnections,
@@ -716,7 +793,7 @@ end
 function Stage:exportLua()
     local data = self:serialize()
     local lines = {
-        "-- Forever UI Studio · Design-Modus Export (" .. tostring(data.designName) .. ")",
+        "-- Forever UI Studio · Design-Modus Export (" .. tostring(data.designName):gsub("[%c]", " ") .. ")",
         "-- Topologisch sortiert: Eltern-Elemente werden immer vor verknüpften Kindern positioniert.",
         "local function ApplyForeverUIDesign(root, resolver)",
         "    -- resolver(nodeSpec) muss den Ziel-Frame bzw. das Sub-Element für jeden Eintrag zurückgeben.",
@@ -727,12 +804,21 @@ function Stage:exportLua()
         local srcDesc = n.source.subElement
             and (tostring(n.source.itemId or n.source.frameName) .. "." .. tostring(n.source.subElement))
             or tostring(n.source.itemId or n.source.frameName)
-        lines[#lines + 1] = ("    frames[%s] = resolver({ id = %s, source = %s, variant = %s, subElement = %s })"):format(
+        local hidden = {}
+        for i, id in ipairs(n.hiddenParts) do hidden[i] = luaQuote(id) end
+        local modules = {}
+        if n.source.modules then
+            for _,m in ipairs(S.actionModules) do
+                modules[#modules+1] = m.id.." = "..tostring(n.source.modules[m.id])
+            end
+        end
+        local flags = #modules>0 and (", modules = {"..table.concat(modules,", ").."}") or ""
+        lines[#lines + 1] = ("    frames[%s] = resolver({ id = %s, source = %s, variant = %s, subElement = %s, zIndex = %d, hiddenParts = {%s}%s })"):format(
             luaQuote(n.id),
             luaQuote(n.id),
             luaQuote(srcDesc),
             luaQuote(n.source.variantId or ""),
-            n.source.subElement and luaQuote(n.source.subElement) or "nil"
+            n.source.subElement and luaQuote(n.source.subElement) or "nil", n.zIndex, table.concat(hidden, ", "), flags
         )
     end
     lines[#lines + 1] = ""
@@ -750,29 +836,33 @@ function Stage:exportLua()
             targetExpr = ("frames[%s]"):format(luaQuote(a.targetNode))
         end
         lines[#lines + 1] = ("    if %s then"):format(fvar)
-        lines[#lines + 1] = ("        %s:SetScale(%.3g)"):format(fvar, n.scale or 1)
-        lines[#lines + 1] = ("        %s:SetAlpha(%.3g)"):format(fvar, n.alpha or 1)
+        lines[#lines + 1] = ("        if %s.SetFrameLevel then %s:SetFrameLevel(root:GetFrameLevel() + %d) end"):format(fvar, fvar, 2+n.zIndex*4)
+        for _, id in ipairs(n.hiddenParts) do
+            lines[#lines + 1] = ("        do local part = resolver({ id = %s, subElement = %s, parentFrame = %s }) if part then part:Hide() end end"):format(luaQuote(n.id),luaQuote(id),fvar)
+        end
+        lines[#lines + 1] = ("        %s:SetScale(%.15g)"):format(fvar, n.scale or 1)
+        lines[#lines + 1] = ("        %s:SetAlpha(%.15g)"):format(fvar, n.alpha or 1)
         if not n.visible then
             lines[#lines + 1] = ("        %s:Hide()"):format(fvar)
         else
             lines[#lines + 1] = ("        %s:Show()"):format(fvar)
         end
         lines[#lines + 1] = ("        %s:ClearAllPoints()"):format(fvar)
-        lines[#lines + 1] = ("        %s:SetPoint(%s, %s or root, %s, %.2f, %.2f)"):format(
+        lines[#lines + 1] = ("        %s:SetPoint(%s, %s or root, %s, %.15g, %.15g)"):format(
             fvar, luaQuote(a.point), targetExpr, luaQuote(a.relativePoint), a.dx or 0, a.dy or 0
         )
         lines[#lines + 1] = "    end"
     end
     lines[#lines + 1] = "    return frames"
     lines[#lines + 1] = "end"
+    lines[#lines + 1] = "return ApplyForeverUIDesign"
     return table.concat(lines, "\n")
 end
 
-function Stage:loadData(data)
-    assert(type(data) == "table" and type(data.nodes) == "table", "Ungültige Design-Daten")
-    self:clear()
+local function assemble(self, data)
     self.name = tostring(data.designName or "Geladenes Layout")
     self.gridSnap = tonumber(data.gridSnap) or 0
+    self.magnet = data.magnet == true
     local pendingAnchors = {}
     local layerOrder = {}
     for index, spec in ipairs(data.nodes) do
@@ -789,8 +879,10 @@ function Stage:loadData(data)
         local node = self:addNode({
             id = spec.id,
             label = spec.label,
+            group = spec.group,
             itemId = src.itemId,
             variantId = src.variantId,
+            modules = src.modules,
             frameName = src.frameName,
             subElement = src.subElement,
             scale = spec.scale or 1,
@@ -805,11 +897,62 @@ function Stage:loadData(data)
     end
     for _, item in ipairs(pendingAnchors) do
         local a = item.anchor
-        self:connect(item.id, a.point, a.targetNode, a.targetPart, a.relativePoint, a.dx, a.dy)
+        assert(self:connect(item.id, a.point, a.targetNode, a.targetPart, a.relativePoint, a.dx, a.dy))
     end
     self.selectedId = self.nodes[1] and self.nodes[1].id or nil
     self:applyLayout()
     return #self.nodes
+end
+
+-- Stage imports out of sight. Even a late native capture or anchor failure must
+-- leave the current nodes, their anchors and the saved layout name untouched.
+function Stage:loadData(data)
+    assert(type(data) == "table" and type(data.nodes) == "table", "Ungültige Design-Daten")
+    assert(not data.schemaVersion or data.schemaVersion == 1, "Unbekannte Layoutversion")
+    assert(not data.nodeCount or data.nodeCount == #data.nodes, "Unvollständige Ebenenliste")
+    assert(data.gridSnap==nil or G.number(data.gridSnap) and data.gridSnap>=0, "Ungültiges Raster")
+    local ids = {}
+    for i, n in pairs(data.nodes) do
+        assert(type(i) == "number" and i <= #data.nodes and type(n) == "table", "Ungültige Ebene")
+        assert(type(n.id) == "string" and n.id == sanitizeId(n.id) and n.id ~= "canvas" and not ids[n.id], "Ungültige oder doppelte ID")
+        ids[n.id] = true
+        assert(not n.group or type(n.group)=="string", "Ungültige Gruppe")
+        assert(n.visible==nil or type(n.visible)=="boolean","Ungültige Sichtbarkeit")
+        assert(n.hiddenParts==nil or type(n.hiddenParts)=="table","Ungültige Teilregionen")
+        local hidden={}
+        for index,id in pairs(n.hiddenParts or {}) do
+            assert(type(index)=="number" and index>=1 and index<=#n.hiddenParts and index%1==0
+                and type(id)=="string" and id~="native" and not hidden[id],"Ungültige Teilregion")
+            hidden[id]=true
+        end
+        assert(not n.label or type(n.label)=="string", "Ungültiger Ebenenname")
+        local a = n.anchor or {}
+        assert(G.points[a.point or "CENTER"] and G.points[a.relativePoint or "CENTER"], "Ungültiger Anker")
+        assert(G.number(a.dx or 0) and G.number(a.dy or 0), "Ungültiger Versatz")
+        assert(G.number(n.scale or 1) and (n.scale or 1) >= .25 and (n.scale or 1) <= 3 and G.number(n.alpha or 1)
+            and (n.alpha or 1) >= 0 and (n.alpha or 1) <= 1, "Ungültige Skalierung / Transparenz")
+        assert(type(n.source) == "table" and (type(n.source.itemId)=="string" or type(n.source.frameName)=="string"), "Fehlende Quelle")
+        assert(not n.source.frameName or type(n.source.frameName)=="string", "Ungültiger Frame")
+    end
+    self.pool = self.pool or {}
+    local temp = self.spare or Design.new(self.canvas)
+    temp.pool, temp.nextSeq = self.pool, self.nextSeq
+    local ok, count = pcall(assemble, temp, data)
+    if not ok then
+        temp:clear()
+        self.spare = temp
+        error(count, 0)
+    end
+    local visible = self.root:IsShown()
+    self:clear()
+    self.root:Hide()
+    self.root, temp.root = temp.root, self.root
+    self.nodes, self.byId, self.selectedId = temp.nodes, temp.byId, temp.selectedId
+    self.name, self.gridSnap, self.nextSeq, self.magnet = temp.name, temp.gridSnap, temp.nextSeq, temp.magnet
+    temp.nodes, temp.byId, temp.selectedId = {}, {}, nil
+    self.spare = temp
+    self.root:SetShown(visible)
+    return count
 end
 
 -- Minimal Lua-5.1 JSON decoder so users can import shared ForeverUIStudioDesign JSON directly in-game.
@@ -844,8 +987,19 @@ local function decodeJSON(str)
                     local hex = str:sub(pos + 1, pos + 4)
                     local code = tonumber(hex, 16)
                     assert(code, "Ungültige \\u-Sequenz")
-                    out[#out + 1] = code < 128 and string.char(code) or "?"
                     pos = pos + 4
+                    if code >= 0xD800 and code <= 0xDBFF then
+                        assert(str:sub(pos+1,pos+2) == "\\u", "Unvollständiges Unicode-Paar")
+                        local lo = tonumber(str:sub(pos+3,pos+6),16)
+                        assert(lo and lo >= 0xDC00 and lo <= 0xDFFF, "Ungültiges Unicode-Paar")
+                        code, pos = 65536 + (code-0xD800)*1024 + lo-0xDC00, pos+6
+                    end
+                    assert(code < 0xD800 or code > 0xDFFF, "Ungültiges Unicode-Zeichen")
+                    local function cont(n) return 128 + math.floor(n) % 64 end
+                    if code < 128 then out[#out+1] = string.char(code)
+                    elseif code < 2048 then out[#out+1] = string.char(192+math.floor(code/64),cont(code))
+                    elseif code < 65536 then out[#out+1] = string.char(224+math.floor(code/4096),cont(code/64),cont(code))
+                    else out[#out+1] = string.char(240+math.floor(code/262144),cont(code/4096),cont(code/64),cont(code)) end
                 else
                     error("Unbekannte Escape-Sequenz: \\" .. tostring(esc))
                 end
@@ -865,12 +1019,14 @@ local function decodeJSON(str)
     end
     local function parseArray()
         pos = pos + 1
-        local arr = {}
+        local arr = S.array()
         skipWS()
         if str:sub(pos, pos) == "]" then pos = pos + 1 return arr end
         while true do
             skipWS()
-            arr[#arr + 1] = parseValue()
+            local value = parseValue()
+            assert(value ~= nil, "Leerer Eintrag im JSON-Array")
+            arr[#arr + 1] = value
             skipWS()
             local c = str:sub(pos, pos)
             if c == "]" then pos = pos + 1 return arr end
@@ -880,13 +1036,15 @@ local function decodeJSON(str)
     end
     local function parseObject()
         pos = pos + 1
-        local obj = {}
+        local obj, keys = {}, {}
         skipWS()
         if str:sub(pos, pos) == "}" then pos = pos + 1 return obj end
         while true do
             skipWS()
             assert(str:sub(pos, pos) == '"', "Erwartet Schlüssel-String in JSON-Objekt")
             local key = parseString()
+            assert(not keys[key], "Doppelter JSON-Schlüssel: " .. key)
+            keys[key] = true
             skipWS()
             assert(str:sub(pos, pos) == ":", "Erwartet ':' in JSON-Objekt")
             pos = pos + 1
@@ -921,5 +1079,6 @@ Design.decodeJSON = decodeJSON
 function Stage:importJSON(text)
     local parsed = decodeJSON(text)
     assert(type(parsed) == "table" and parsed.type == "ForeverUIStudioDesign", "Kein gültiges ForeverUIStudioDesign-JSON")
+    assert(type(parsed.nodes)=="table" and getmetatable(parsed.nodes)==getmetatable(S.array()), "Ebenenliste fehlt")
     return self:loadData(parsed)
 end

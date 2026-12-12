@@ -23,16 +23,22 @@ def resolve(base, value):
 
 FRAME_TYPES = set("Frame Button CheckButton ItemButton EditBox ScrollFrame StatusBar Slider GameTooltip ColorSelect "
                   "MessageFrame ScrollingMessageFrame SimpleHTML Cooldown Model PlayerModel DressUpModel TabardModel "
-                  "ModelScene CinematicModel Minimap ModelFFX Browser QuestPOIFrame ArchaeologyDigSiteFrame".split())
+                  "ModelScene CinematicModel MovieFrame Minimap ModelFFX Browser QuestPOIFrame ArchaeologyDigSiteFrame".split())
 GLOBAL = re.compile(r"[A-Za-z_]\w*")
-CREATE = re.compile(r"""\bCreateFrame\s*\(\s*["'](\w+)["']\s*,\s*["'](\w+)["']\s*,""")
+CREATE = re.compile(r"""\bCreateFrame\s*\(\s*["'](\w+)["']\s*,\s*["'](\w+)["']\s*[,)]""")
+# These dispatch events or implement internal UI/debug tooling. They have no
+# standalone user-facing content to inspect as an additional studio window.
+INTERNAL = set("CombatLogDriverFrame DispatcherDebugFrame DispatcherFrame FrameStackAnchorHighlightTemplate1 "
+               "GamepadGroupTargetingFrame SmartNavigationDebug SmartNavigationSecureHelper TexelSnappingVisualizer "
+               "UIPanelLayoutFrame inputBindingAxisListener".split())
 
 
 def collect(root):
     records = {}
     seen = set()
     files = []
-    frame_types = FRAME_TYPES.copy()
+    frame_types = {name.lower() for name in FRAME_TYPES}
+    templates = {}
 
     def visit(path, addon):
         if (path, addon) in seen or not path.is_file() or not path.is_relative_to(root):
@@ -50,46 +56,69 @@ def collect(root):
         for node in doc.iter():
             tag = node.tag.rsplit("}", 1)[-1]
             attrs = node.attrib
-            if attrs.get("intrinsic") == "true" and tag in FRAME_TYPES:
-                frame_types.add(attrs["name"])
+            if attrs.get("name") and (attrs.get("intrinsic") == "true" or attrs.get("virtual") == "true"):
+                templates[attrs["name"]] = (node, source)
+            if attrs.get("intrinsic") == "true" and tag.lower() in frame_types:
+                frame_types.add(attrs["name"].lower())
             if tag in {"Include", "Script"} and attrs.get("file"):
                 visit(resolve(path.parent, attrs["file"]), addon)
 
     def index_file(addon, source, doc):
-        def add(name):
-            records.setdefault(name, (addon, source))
+        def add(name, origin=source):
+            if name not in INTERNAL:
+                records.setdefault(name, (addon, origin))
 
         if isinstance(doc, str):
             for line in doc.splitlines():
                 for kind, name in CREATE.findall(line.partition("--")[0]):
-                    if kind in frame_types and GLOBAL.fullmatch(name):
+                    if kind.lower() in frame_types and GLOBAL.fullmatch(name):
                         add(name)
             return
 
-        def walk(node, parent_name=None):
+        def inherited(node, parent_name, active):
+            # Only materialize resolvable children of a concrete instance. The
+            # instance owns the load-on-demand addon, the template the source.
+            names = node.get("inherits", "").split(",")
+            tag = node.tag.rsplit("}", 1)[-1]
+            if tag in templates and templates[tag][0].get("intrinsic") == "true":
+                names.insert(0, tag)
+            for key in map(str.strip, names):
+                if key in active or key not in templates:
+                    continue
+                template, origin = templates[key]
+                chain = active | {key}
+                inherited(template, parent_name, chain)
+                for child in template:
+                    walk(child, parent_name, chain, origin)
+
+        def walk(node, parent_name=None, active=frozenset(), origin=source):
             tag = node.tag.rsplit("}", 1)[-1]
             attrs = node.attrib
-            if tag in frame_types:
-                if attrs.get("virtual") == "true" or attrs.get("intrinsic") == "true":
-                    return
+            if attrs.get("virtual") == "true" or attrs.get("intrinsic") == "true":
+                return
+            if tag.lower() in frame_types:
                 name = attrs.get("name", "")
                 if name.startswith("$parent") and parent_name and GLOBAL.fullmatch(parent_name):
                     name = name.replace("$parent", parent_name, 1)
+                elif active:
+                    name = ""  # A literal template name does not identify a unique instance.
                 if GLOBAL.fullmatch(name):
-                    add(name)
+                    add(name, origin)
                     parent_name = name
                 elif parent_name and GLOBAL.fullmatch(attrs.get("parentKey", "")):
                     parent_name += "." + attrs["parentKey"]
-                    add(parent_name)
+                    add(parent_name, origin)
                 else:
                     parent_name = None
+                if parent_name:
+                    inherited(node, parent_name, active)
             for child in node:
-                walk(child, parent_name)
+                walk(child, parent_name, active, origin)
         walk(doc)
 
     for toc in sorted(root.glob("Blizzard_*/*.toc")):
         addon = toc.parent.name
-        if toc.stem not in {addon, addon + "_Mainline"}:
+        if toc.stem.lower() not in {addon.lower(), addon.lower() + "_mainline"}:
             continue
         lines = [line.strip() for line in toc.read_text(encoding="utf-8-sig", errors="replace").splitlines() if eligible(line)]
         meta = {}
@@ -122,7 +151,8 @@ def write(root, output):
     for (addon,source), names in sorted(groups.items()):
         lines.append("    {" + ",".join(map(json.dumps,(addon,source," ".join(sorted(names))))) + "},")
     output.write_text("\n".join(lines + ["}", ""]),encoding="utf-8")
-    print(f"{len(records)} frame paths in {len(groups)} source files")
+    sources = {source for addon, source in groups}
+    print(f"{len(records)} frame paths in {len(sources)} source files")
 
 
 if __name__=="__main__":

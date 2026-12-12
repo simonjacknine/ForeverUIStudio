@@ -74,6 +74,61 @@ function S.privateMap(scene,parent)
     return map
 end
 
+-- Only use a visible container with the requested bar. XP and reputation may
+-- switch places when tracking a faction, reaching max level or changing HUD mode.
+function S.statusContainer(kind)
+    for _,name in ipairs({"MainStatusTrackingBarContainer","SecondaryStatusTrackingBarContainer"}) do
+        local ok,found=pcall(function()
+            local obj=resolvePath(name)
+            if not obj then return end
+            readObject(obj)
+            if not public(obj:IsVisible()) then return end
+            if kind=="xp" then
+                local shown=obj:GetShownBar()
+                return shown and public(shown.isExpBar)
+            end
+            local bars=StatusTrackingBarInfo and StatusTrackingBarInfo.BarsEnum
+            return bars and public(obj.shownBarIndex)==bars.Reputation
+        end)
+        if ok and found then return name end
+    end
+end
+
+local function moduleRoots(flags,tracking)
+    local targets={
+        main="MainActionBar",micro="MicroMenuContainer",bags="BagsBar",keyring="KeyRingButton",
+        bar2="MultiBarBottomLeft",bar3="MultiBarBottomRight",page="MainActionBar.ActionBarPageNumber",
+        left="MainActionBar.EndCaps.LeftEndCap",right="MainActionBar.EndCaps.RightEndCap",
+    }
+    if flags.xp then targets.xp=S.statusContainer("xp") end
+    local sources,missing,names={},S.array(),{}
+    local modules=S.actionModules
+    if tracking then
+        targets.reputation=S.statusContainer("reputation")
+        modules={{id="reputation",label="Rufleiste"},{id="xp",label="XP-Leiste"}}
+    end
+    for _,module in ipairs(modules) do
+        local key=module.id
+        if flags[key] then
+            local path=targets[key]
+            local ok,frame=pcall(function()
+                local f=path and resolvePath(path)
+                assert(f,"Original fehlt")
+                readObject(f)
+                assert(public(f:IsVisible()) and G.rect(f),"Original ausgeblendet")
+                return f
+            end)
+            if ok then
+                sources[#sources+1]={key=key,path=path,frame=frame}
+                names[#names+1]=path
+            else
+                missing[#missing+1]={region=key,status="Nicht verfügbar",reason=module.label.." · "..tostring(frame)}
+            end
+        end
+    end
+    return sources,missing,table.concat(names," + ")
+end
+
 local function capture(s)
     assert(not InCombatLockdown(),"Im Kampf pausiert")
     s.pool=s.pool or {}
@@ -125,28 +180,34 @@ local function capture(s)
     local customObj=s.variant and s.variant.customFrameObj
     local customTarget=s.variant and s.variant.customTarget
     local name=customTarget or roots[s.item.id] or s.item.native
-    local original=customObj or (s.item.catalog and S.resolveCatalogFrame(s.item,true)) or resolvePath(name)
+    local sources,missing,original
+    if s.variant.compareModules then
+        sources,missing,name=moduleRoots(s.variant.compareModules,s.variant.tracking)
+        assert(sources[1],"Keine passende Originalleiste sichtbar")
+        original=sources[1].frame
+    else
+        if not customTarget and not customObj and s.item.id=="xp" then
+            name=S.statusContainer("xp")
+            if not name and s.variant.allowReputation then name=S.statusContainer("reputation") end
+            assert(name,s.variant.allowReputation and "Keine aktive XP- oder Rufleiste" or "XP-Leiste ist ausgeblendet")
+        end
+        original=customObj or (s.item.catalog and S.resolveCatalogFrame(s.item,true)) or resolvePath(name)
+    end
     assert(original,"Originalframe fehlt: "..tostring(name))
     readObject(original)
-    if not customTarget and not customObj and s.item.id=="xp" then
-        local shown=original:GetShownBar()
-        if not shown or not public(shown.isExpBar) then
-            original=assert(SecondaryStatusTrackingBarContainer,"XP-Leiste ist ausgeblendet")
-            readObject(original)
-            shown=original:GetShownBar()
-            assert(shown and public(shown.isExpBar),"XP-Leiste ist ausgeblendet")
-            name="SecondaryStatusTrackingBarContainer"
-        end
-    end
     local hidden=not public(original:IsVisible())
     if hidden and not s.item.catalog then error("Originalframe ist ausgeblendet: "..tostring(name)) end
     local origin=assert(G.rect(original),"Native Framegeometrie nicht verfügbar")
+    for _,src in ipairs(sources or {}) do origin=G.union(origin,G.rect(src.frame)) end
     local unit=public(original:GetEffectiveScale())
     s.root:SetSize((origin.right-origin.left)/unit,(origin.bottom-origin.top)/unit)
     s.native=name
     s.sample={mode="Nativer sichtbarer Zustand bei der Erfassung",omissions={}}
+    s.sample.hidden=hidden or nil
     if hidden then s.sample.mode="Nativer Layoutzustand eines ausgeblendeten Frames" end
+    if missing then s.sample.omissions=missing end
     local omitted=s.sample.omissions
+    local moduleKey
     local layers,levels={},{}
     local function issue(id,reason)
         omitted[#omitted+1]={region=id,status="Nicht verfügbar",reason=tostring(reason)}
@@ -163,6 +224,7 @@ local function capture(s)
         s:place(id,copy,asset,role,"TOPLEFT","native","TOPLEFT",
             (box.left-origin.left)/unit/k,(origin.top-box.top)/unit/k,reserve)
         local ok,anchors=pcall(sourceAnchors,o)
+        s.parts[#s.parts].module=moduleKey
         s.parts[#s.parts].sourceAnchors=ok and anchors or S.unavailable("Geschützter nativer Anker")
     end
     local function texture(o,t)
@@ -311,6 +373,7 @@ local function capture(s)
                     local mask=take("MaskTexture",targetOwner)
                     local maskAsset=texture(source,mask)
                     locate(source,mask,uniqueId(id..".mask"..n),maskAsset,"mask",false)
+                    s.parts[#s.parts].maskOwner=id
                     copy:AddMaskTexture(mask)
                 end
             end
@@ -369,12 +432,21 @@ local function capture(s)
                 addLayer(z,map)
             end)
             if not ok then issue(id..".terrain",err) end
-        elseif kind=="PlayerModel" or kind=="ModelScene" or kind=="Model" then
+        elseif kind=="PlayerModel" or kind=="ModelScene" or kind=="Model" or kind=="DressUpModel"
+            or kind=="CinematicModel" or kind=="TabardModel" or kind=="ModelFFX" then
             issue(id,"Dynamischer 3D-Inhalt")
+        elseif kind=="MovieFrame" or kind=="Browser" then
+            issue(id,"Externer Bildinhalt")
+        elseif kind=="ScrollingMessageFrame" or kind=="MessageFrame" or kind=="EditBox" or kind=="SimpleHTML" then
+            issue(id,"Dynamischer Textinhalt")
         end
         local function visit(child,n,isFrame)
             readObject(child)
             if not public(child:IsShown()) then return end
+            -- End caps, page controls and the key ring are independent switches.
+            if moduleKey=="main" and (child==frame.EndCaps or child==frame.ActionBarPageNumber
+                or child==frame.VehicleLeaveButton) then return end
+            if moduleKey=="bags" and child==KeyRingButton then return end
             local location=child.GetSourceLocation and public(child:GetSourceLocation()) or ""
             local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
             if addon and not addon:match("^Blizzard_") then return end
@@ -399,14 +471,36 @@ local function capture(s)
         for i,o in ipairs({frame:GetRegions()}) do guarded(o,i,false) end
         for i,f in ipairs({frame:GetChildren()}) do guarded(f,i,true) end
     end
-    walk(original,s.root,name)
+    if sources then
+        s.sample.modules={}
+        for _,src in ipairs(sources) do
+            moduleKey=src.key
+            local before=#s.parts
+            local ok,err=pcall(walk,src.frame,s.root,src.path)
+            if ok and #s.parts>before then s.sample.modules[moduleKey]=src.path
+            else issue(moduleKey,err or "Keine sichtbaren Regionen") end
+        end
+    elseif original:GetObjectType()=="Texture" or original:GetObjectType()=="FontString" then
+        local parent=original:GetParent()
+        readObject(parent)
+        region(original,s.root,name,public(parent:GetEffectiveAlpha()),parent)
+    else
+        walk(original,s.root,name)
+    end
     for i=#s.parts,1,-1 do
         if not s.parts[i].obj:IsShown() then
             s.nodes[s.parts[i].id]=nil
             table.remove(s.parts,i)
         end
     end
-    assert(#s.parts>0,"Keine lesbaren sichtbaren Regionen")
+    if #s.parts==0 then
+        for _,entry in ipairs(omitted) do
+            if entry.reason:find("gesperrt",1,true) or entry.reason:find("Geschützt",1,true) then
+                error("Alle lesbaren Regionen sind geschützt")
+            end
+        end
+        error("Keine lesbaren sichtbaren Regionen")
+    end
     local order={}
     for z in pairs(levels) do order[#order+1]=z end
     table.sort(order)
@@ -452,7 +546,6 @@ S.captureOriginal=capture
 
 local nativeSourceFiles={
     quests={"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.lua"},
-    minimap={"Blizzard_Minimap/Camelot/MinimapIndicatorFrameTemplate.xml"},
 }
 for _,item in ipairs(S.items) do
     local sources={}
@@ -460,5 +553,6 @@ for _,item in ipairs(S.items) do
     sources.files={}
     for _,file in ipairs(item.sources.files) do sources.files[#sources.files+1]=file end
     for _,file in ipairs(nativeSourceFiles[item.id] or {}) do sources.files[#sources.files+1]=file end
-    item.variants[#item.variants+1]={id="native",label="Nativer Gesamtzustand",capture=capture,isNative=true,sources=sources}
+    item.variants[#item.variants+1]={id="native",label="Nativer Gesamtzustand",capture=capture,isNative=true,
+        allowReputation=item.id=="xp",sources=sources}
 end

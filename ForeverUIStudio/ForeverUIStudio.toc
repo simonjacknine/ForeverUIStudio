@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever UI Studio
 ## Notes: Isolierte Forever-Referenzen und Geometrieexport für Skycoat
-## Version: 0.2.0
+## Version: 1.0.0
 ## SavedVariables: ForeverUIStudioDB
 ## X-AddonGazette: 1
 Geometry.lua
@@ -16,6 +16,7 @@ FrameCatalog.lua
 Compare.lua
 Storage.lua
 Design.lua
+Composer.lua
 Rulers.lua
 Studio.lua
 GazetteProvider.lua

@@ -148,6 +148,8 @@ function frames:SetHeight(h) self.h=h if self.kind=="StatusBar" then updateBarFi
 function frames:SetIgnoreParentAlpha(value) self.ignoreAlpha=value end
 function frames:SetPoint(p,rel,rp,x,y)
     if type(rel)=="number" then x,y,rel,rp=rel,rp,self.parent,p end
+    self.anchorOrder=self.anchorOrder or {}
+    if not self.anchors[p] then table.insert(self.anchorOrder,p) end
     self.anchors[p]={rel or self.parent,rp or p,x or 0,y or 0}
 end
 function frames:GetNumPoints()
@@ -156,18 +158,23 @@ function frames:GetNumPoints()
     return n
 end
 function frames:GetPoint(index)
-    for p,a in pairs(self.anchors) do
-        index=index-1
-        if index==0 then return p,a[1],a[2],a[3],a[4] end
-    end
+    local p=self.anchorOrder and self.anchorOrder[index]
+    local a=self.anchors[p]
+    if a then return p,a[1],a[2],a[3],a[4] end
 end
-function frames:ClearAllPoints() self.anchors={} self.all=nil end
+function frames:ClearAllPoints() self.anchors={} self.anchorOrder={} self.all=nil end
 function frames:SetAllPoints(parent) self.all=parent or self.parent end
 function frames:GetRect()
     if api.emptyBarFill and self.fillOwner and self.fillOwner:GetValue()==0 then return end
     if self==UIParent then return 0,0,self.w,self.h end
     if self.all then return self.all:GetRect() end
     local qs=self:GetEffectiveScale()
+    if self.anchors.TOP and self.anchors.LEFT and self.anchors.RIGHT then
+        -- ObjectiveTrackerLineTemplate sizes the text between the dash and line edge.
+        local x,y,w,h=self.anchors.TOP[1]:GetRect()
+        local dx,_,dw=self.anchors.LEFT[1]:GetRect()
+        return dx+dw,y+h-self.h,x+w-dx-dw,self.h
+    end
     local x1,y1,x2,y2,ax1,ay1,ax2,ay2
     for p,a in pairs(self.anchors) do
         local r,key,dx,dy=a[1],a[2],a[3],a[4]
@@ -191,6 +198,18 @@ function frames:GetStringWidth() return #tostring(self.text or "")*6 end
 function frames:GetFont() return "fixture-font",12 end
 function frames:GetFrameLevel() return self.level or 1 end
 function frames:SetFrameLevel(n) self.level=n end
+function frames:EnableKeyboard(enabled) self.keyboard=enabled end
+function frames:SetPropagateKeyboardInput(value) self.propagate=value end
+function frames:Click() self.scripts.OnClick(self) end
+function frames:SetNormalTexture(t) self.normal=t end
+function frames:SetPushedTexture(t) self.pushed=t end
+function frames:SetHighlightTexture(t) self.highlight=t end
+function frames:SetNormalFontObject(font) self.normalFont=font end
+function frames:SetHighlightFontObject(font) self.highlightFont=font end
+function frames:SetCooldown(start,duration,rate) self.cooldown={start,duration,rate} end
+function frames:SetDrawBling(v) self.bling=v end
+function frames:SetDrawEdge(v) self.edge=v end
+function frames:SetSwipeColor(...) self.swipe={...} end
 function frames:SetScript(key,fn) self.scripts[key]=fn end
 function frames:SetShown(v) if v then self:Show() else self:Hide() end end
 function frames:Show() if not self.shown then self.shown=true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
@@ -267,6 +286,7 @@ MenuUtil={CreateContextMenu=function(owner,builder)
     function menu:SetScrollMode(h) self.scrollHeight=h end
     function menu:CreateButton(text,fn) self.items[#self.items+1]={text=text,click=fn} end
     function menu:CreateRadio(text,isSelected,fn) self.items[#self.items+1]={text=text,selected=isSelected,click=fn} end
+    menu.CreateCheckbox=menu.CreateRadio
     builder(owner,menu)
     api.lastMenu=menu
     return menu
@@ -323,9 +343,31 @@ function CreateFrame(kind,name,parent,template)
         b.normal:SetAllPoints()
         f.Background:SetAtlas("UI-QuestTracker-Secondary-Objective-Header")
         b.normal:SetAtlas("ui-questtrackerbutton-secondary-collapse")
+    elseif template=="ObjectiveTrackerProgressBarTemplate" then
+        f:SetSize(192,25)
+        local bar=child("Bar","StatusBar",180,15,"RIGHT",f,"RIGHT",15,0)
+        local function region(name,kind,w,h,x,y)
+            local o=new(kind,bar)
+            o:SetSize(w,h)
+            o:SetPoint("CENTER",bar,"CENTER",x,y)
+            bar[name]=o
+        end
+        region("Label","FontString",38,12,0,-1)
+        region("BorderLeft","Texture",9,22,-88.5,0)
+        region("BorderMid","Texture",168,22,0,0)
+        region("BorderRight","Texture",9,22,88.5,0)
+        bar.BorderLeft:ClearAllPoints()
+        bar.BorderLeft:SetPoint("LEFT",bar,"LEFT",-3,0)
+        bar.BorderRight:ClearAllPoints()
+        bar.BorderRight:SetPoint("RIGHT",bar,"RIGHT",3,0)
+        bar.BorderMid:ClearAllPoints()
+        bar.BorderMid:SetPoint("TOPLEFT",bar.BorderLeft,"TOPRIGHT",0,0)
+        bar.BorderMid:SetPoint("BOTTOMRIGHT",bar.BorderRight,"BOTTOMLEFT",0,0)
     elseif template=="ObjectiveTrackerLineTemplate" then
         child("Dash","FontString",6,12,"TOPLEFT",f,"TOPLEFT",0,1)
-        child("Text","FontString",234,12,"TOPLEFT",f,"TOPLEFT",6,0)
+        local label=child("Text","FontString",234,12,"TOP",f,"TOP",0,0)
+        label:SetPoint("LEFT",f.Dash,"RIGHT",0,0)
+        label:SetPoint("RIGHT",f,"RIGHT",0,0)
     end
     return f
 end
@@ -334,6 +376,8 @@ WorldFrame=new("Frame")
 api.cursor={0,0}
 api.mouseFoci={}
 function GetCursorPosition() return api.cursor[1],api.cursor[2] end
+function IsControlKeyDown() return api.control or false end
+function GetCurrentKeyBoardFocus() return api.focus end
 function IsShiftKeyDown() return api.shift or false end
 function GetMouseFoci() return api.mouseFoci end
 function date() return "2026-12-11T12:00:00Z" end
@@ -346,12 +390,20 @@ function GetPhysicalScreenSize() return api.screen[1],api.screen[2] end
 function GetBuildInfo() return "1.60.1",api.build,"",api.interface end
 function SetPortraitTextureFromCreatureDisplayID(t,id) t.displayID=id end
 function InCombatLockdown() return api.combat end
+MINIMAP_PLAYER_COORDS_INTEGER="%d, %d"
+FACTION_BAR_COLORS={[2]={r=1,g=0,b=0},[4]={r=1,g=1,b=0},[5]={r=0,g=1,b=0}}
 TRACKER_HEADER_QUESTS="Quests"
 TRACKER_ALL_OBJECTIVES="Ziele"
 C_Spell={GetSpellTexture=function() return 132223 end}
 function SetPortraitTexture(t) t.displayID=892 end
 OBJECTIVE_TRACKER_COLOR={Normal={r=1,g=1,b=1},Header={r=1,g=.82,b=0}}
-QuestDifficultyColors={standard={r=1,g=1,b=0}}
+QuestDifficultyColors={standard={r=.25,g=.75,b=.25},difficult={r=1,g=.82,b=0}}
+Enum=Enum or {}
+Enum.RelativeContentDifficulty={Easy=1,Fair=2}
+function GetDifficultyColor(difficulty)
+    assert(difficulty==1 or difficulty==2)
+    return difficulty==1 and QuestDifficultyColors.standard or QuestDifficultyColors.difficult
+end
 PixelUtil={SetPoint=function(r,p,rel,rp,x,y)
     api.pixelSnaps=api.pixelSnaps+1
     r:SetPoint(p,rel,rp,x,y)

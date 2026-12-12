@@ -2,30 +2,61 @@
 
 Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt UI-Elemente aus dem lokalen Spielclient, bietet feste Beispielzustände für sechs HUD-Elemente und exportiert die gemessene Geometrie für Skycoat.
 
-## Installation und Bedienung
+## Installation und Bedienung · 1.0.0
 
-1. Kopiere den Ordner `ForeverUIStudio` aus dem Paket in `Interface/AddOns` der Forever-Installation. Die Datei muss direkt unter `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` liegen.
-2. Aktiviere **Forever UI Studio** in der Addon-Liste und öffne das Studio im Spiel mit `/foreverui` (direkt auf einen Frame mit `/foreverui inspect <FrameName>` oder direkt im Baukasten mit `/foreverui design`). Erneutes Eingeben oder Escape schließt das Fenster.
-3. Über den Modus-Umschalter oben links wechselst du jederzeit zwischen **Inspektor** und **Design-Modus**:
-   - **Inspektor** (5 Arbeitsabschnitte):
-     - **1 · Quelle & Element:** Suche, Kartenliste, **Variante** sowie **Freier Frame** (Eingabefeld für beliebige globale/verschachtelte Framenamen, **Vorlagen**-Schnellauswahl z. B. für `PlayerCastingBarFrame`/`BuffFrame` und **Picken** zur Auswahl unter dem Mauszeiger).
-     - **2 · Ansicht & Hintergrund:** Gleichmäßige Skalierung (50–200 %) mit Schnell-Buttons sowie Hintergrundfarbe (RGB-Hex oder Kontrast-Presets).
-     - **3 · Vermessung & Abgleich:** **Pixelmessung** ein-/ausschalten, **Soll/Ist**-Abgleich zwischen fester Referenz und live erfasstem nativen Frame (inkl. gestrichelter Vergleichskontur und Delta-Ausgabe), **Teilregion** (alternativ direkt per Hover & Klick im Canvas wählbar), **Anker** (9 Boxpunkte) und **Neu vermessen**.
-     - **4 · Aufnahme:** **Screenshot** (3 s Countdown, saubere Einzelaufnahme) sowie **Alpha-Paar S/W** (nimmt nacheinander identisch positionierte Aufnahmen auf `#000000` und `#FFFFFF` auf und stellt den Hintergrund anschließend wieder her). Bleibt eine Einzelaufnahme stehen, nutze die im Client belegte Screenshot-Taste (üblicherweise Druck); Klick oder `/foreverui` kehrt zurück.
-     - **5 · Export & Speicher:** **JSON kopieren** öffnet die schreibgeschützte Exportansicht (Strg+C). **In DB speichern** sichert das Profil in `ForeverUIStudioDB` (`SavedVariables`), **Alle Varianten exportieren** vermisst und speichert alle verfügbaren Varianten in einem Durchgang. Studio-Einstellungen bleiben über `/reload` erhalten.
-   - **Design-Modus** (UI-Baukasten mit 5 Abschnitten):
-     - **1 · Bausteine:** Beliebige UI-Elemente oder einzelne **Sub-Elemente** (z. B. `health`, `mana`, `portrait`, `elite`, `compass`, `slot1`, inkl. zugehöriger Masken) auf der Bühne platzieren oder direkt per **Sub-Element auskoppeln** aus einem bestehenden Element herauslösen.
-     - **2 · Verbindung (Anker-Graph):** Jedes Element oder Sub-Element lässt sich über beliebige Ankerpunkte (`TOPLEFT`..`BOTTOMRIGHT`) und X/Y-Offsets mit dem Canvas, mit einem anderen Element oder direkt mit einem **Sub-Element eines anderen Elements** (z. B. `player_1.health`) verbinden – mit automatischer Zyklusprüfung, visuellen Verbindungslinien und Drag-&-Drop im Canvas.
-     - **3 · Transform & Ebenen:** Skalierung, Deckkraft, Z-Reihenfolge (`Vor`/`Zurück`), Duplizieren, Löschen, optionales Raster-Snap (`4`/`8`/`16 UI`) und Linien-/Gitter-Toggle.
-     - **4 · Bühne & Aufnahme:** Hintergrundfarben und sauberer Screenshot der zusammengestellten UI.
-     - **5 · Layout-Speicher & Export:** Layouts unter eigenem Namen in `ForeverUIStudioDB.designs` sichern/laden, als vollständiges **Design JSON** (inkl. berechneter `localUI`/`normalized`/`pixelRange`-Geometrie) oder ausführbaren **Lua-Code** exportieren und fremde Layouts per **JSON importieren** laden.
+Entpacke `ForeverUIStudio-1.0.0.zip` unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
 
-Die Hotkey-Liste oben rechts zeigt die Maussteuerung des aktiven Modus. Halte **Umschalt** beim Anfassen gedrückt und ziehe mit der linken Maustaste, um ein ganzes Element zu verschieben. Im Design-Modus werden ausgekoppelte Teilregionen bei diesem Griff übersprungen.
+| Taste oder Befehl | Wirkung |
+| --- | --- |
+| `F8` im Studio | Blendet Bedienelemente, Hilfe und Messung aus. Oben links bleibt ein Button mit 50 % Deckkraft sichtbar. Unter dem Mauszeiger wird er vollständig sichtbar. Erneutes F8 stellt die GUI wieder her. |
+| `Esc` oder **Studio · Esc** | Stellt die ausgeblendete GUI wieder her. Bei sichtbarer GUI schließt Esc das Studio, sofern kein Eingabefeld oder Untermenü offen ist. |
+| `/foreverui inspect PlayerFrame` | Öffnet einen Frame anhand seines Namens. |
+| `/foreverui hier` | Verwendet den Blizzard-Frame unter dem Mauszeiger. |
+| **Picken** | Maus auf das Ziel bewegen und F8 drücken oder das zuletzt erfasste Ziel mit **Auswählen** übernehmen. Esc bricht den Picker ab. |
+| `/foreverui design` | Öffnet den Design-Modus. |
+| `Strg+Z` und `Strg+Y` | Macht im Design-Modus Änderungen rückgängig oder wiederholt sie. Texteingaben behalten ihre eigenen Shortcuts. |
+
+Das Studio verändert keine gespeicherten Tastenbelegungen. Im Kampf pausieren die Vorschau und die Studio-Kürzel. Die untere Aktionsleiste enthält **Bibliothek**, **Details**, **Hilfe**, **GUI · F8**, Aufnahme und Export. Beide Seitenleisten sind einklappbar. Das Raster passt seinen Kontrast an die Hintergrundfarbe an. Wähle eine Farbfläche oder bestätige einen RGB-Hexwert mit Enter.
+
+### Was sich in der korrigierten 1.0.0 geändert hat
+
+Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer Ansichten. Der Katalog umfasst zusätzlich 10.927 Quellpfade. Ein Pfad kann auch ein Unterelement eines Fensters sein. Der Filter **HUD live** enthält 75 vorab erfasste Einträge. Beim Öffnen ergänzt das Studio vorhandene Aktionsknöpfe, Ziel- und Fokuszauberleisten sowie die zugehörigen Zielrahmen.
+
+Inspektor und Design-Modus zeigen für Katalogeinträge das Ergebnis der letzten Erfassung. **Ungeprüft** bedeutet, dass es in dieser Sitzung noch keinen Versuch gab. **Bereit** steht für eine lesbare Vorschau. **Nur Layout** zeigt die Anordnung eines ausgeblendeten Originals. **Unvollständig** weist auf ausgelassene Inhalte hin. Bei **Original öffnen** den Spielzustand herstellen und neu vermessen. **Geschützt** und **Kein lesbarer Inhalt** bezeichnen die jeweilige Grenze der Erfassung. Die optische Übereinstimmung mit einem nativen Screenshot bleibt für alle Varianten offen.
+
+### Inspektor
+
+1. Suche nach Namen und wähle eine Variante. **Alle** öffnet die Filter für Favoriten, zuletzt verwendete Elemente, Beispiele, native Frames und **HUD live**. Dort findest du unter anderem Gruppe, Schlachtzug, Buffs, Debuffs, Zauberleiste, Klassenressourcen und Tooltip. Der tatsächliche Zustand hängt vom Client ab.
+2. **Solo** isoliert die Auswahl. In der Liste aktiver Elemente schaltet der erste Button neben dem Namen die Sichtbarkeit um. Der zweite sperrt Verschiebung und Skalierung. **×** entfernt den Eintrag. Türkis markiert die Auswahl, Gold weitere aktive Einträge, Rot fehlende Inhalte.
+3. **Einpassen** zentriert und verkleinert die Auswahl bei Bedarf. **100 %** stellt die native Größe in UI-Einheiten wieder her. Die globale UI-Skala bleibt unverändert. **Umschalt + Ziehen** bewegt das Element. **Alt + Ziehen** skaliert es. Wiederholte Klicks wechseln zwischen überlappenden Teilregionen.
+4. **Pixelmessung** zeigt Lineale und Anker. **Soll/Ist** vergleicht eine feste Variante mit dem passenden Original. Magenta umrandet die native Gesamtfläche. Rot markiert zuordenbare Abweichungen. **Details** und JSON enthalten Differenzen. Bei gleicher Zuordnungswahrscheinlichkeit bleibt die Region offen. **Neu vermessen** aktualisiert dynamische Daten.
+5. **Screenshot** nimmt nach drei Sekunden die sichtbare Zusammenstellung ohne Bedienung, Messung und Rückkehrbutton auf. Bei Bedarf die Screenshot-Taste im Client selbst drücken. Mit Klick oder Esc zur Bearbeitung zurückkehren. **Alpha-Paar S/W** isoliert die Auswahl automatisch und stellt danach Hintergrund und Sichtbarkeit wieder her. Bei Beschnitt oder aktiven modularen Cooldowns zuerst einpassen bzw. nach Ablauf neu vermessen.
+6. **JSON kopieren** öffnet den markierten Profiltext. **In DB speichern** und **Alle Varianten exportieren** schreiben in `ForeverUIStudioDB.profiles`. Pro Profil-ID bleibt der letzte Stand erhalten. Kopiere das zum Bildpaar passende Profil vor weiteren Messungen.
+
+### Design-Modus
+
+- Suche über das Textfeld und öffne darunter die paginierte Quellenauswahl. **+ Element** fügt die gesamte Referenz hinzu. **+ Sub-Element** verwendet eine einzelne Teilregion. **Sub-Element auskoppeln** übernimmt zugehörige Verbindungen.
+- Für die modulare Leiste im Inspektor **Action Bars → ActionBar-Module** wählen, die Variante erneut anklicken und die Module auswählen. **+ Element** übernimmt die Auswahl für die modulare Quelle. **Module** ändert sie pro Ebene. Ist ein Anker von einem abzuschaltenden Modul abhängig, löse zuerst diese Verbindung.
+- Teilregionen behalten ihre Originalgröße, ihre Masken und die Position verbundener Elemente. Bei einer unvollständigen Kopie zeigen die Details die ausgelassenen Regionen. Der Design-Export speichert sie als `nodes[].omissions`.
+- Wähle Ebenen in der hierarchischen Liste oder direkt auf der Bühne. Umschalt überspringt einzelne Teilregionen. **Strg + Klick** erweitert die Auswahl. **Gruppieren / lösen** verbindet Ebenen für gemeinsames Ziehen und Umschalten der Sichtbarkeit. **Magnet** rastet beim Ziehen an Kanten, Mittelpunkten und Regionsankern ein. Das optionale Raster hat 4, 8 oder 16 UI-Einheiten Abstand.
+- Verbinde ein Element über seine neun Anker mit der Bühne, einer anderen Ebene oder einer Teilregion. Die Verbindung darf keinen Kreis bilden. X wächst nach rechts, Y nach oben. **Verbindung lösen** bewahrt die Position. **Vor** und **Zurück** ändern die Reihenfolge.
+- Die letzten 40 Bearbeitungsschritte bleiben in der Sitzung verfügbar. **Entwurf laden** holt den letzten nichtleeren Zwischenstand aus den SavedVariables. Der Client schreibt diese beim Ausloggen bzw. bei `/reload` auf die Festplatte.
+- **Sichern** speichert unter dem Layoutnamen. **Kopie sichern** erzeugt einen freien Namen. **Layout vergleichen** listet Änderungen zu einem gespeicherten Layout. **Eigene Komponenten** speichert die Auswahl unter einem eigenen Namen. Beim Einfügen erhalten ihre Ebenen neue IDs und behalten interne Verbindungen.
+- **Design JSON** enthält Quellen, Anker, Gruppen, Ebenen und berechnete Geometrie. Beim Import wird der Entwurf erst nach erfolgreichem Aufbau aller Ebenen ersetzt. Der **Lua-Code** gibt die Funktion `ApplyForeverUIDesign(root, resolver)` zurück. Der Resolver muss private Frames bzw. Teilregionen für die übergebenen IDs liefern. Verwende dafür eigene UI-Objekte. Importe führen keinen fremden Lua-Code aus.
 
 ## Offline-Werkzeuge
 
-- **SavedVariables extrahieren:** `python3 tools/extract_savedvariables.py <Pfad/zu/ForeverUIStudio.lua> --out profiles.json --split-dir out/ --designs-dir designs/` exportiert gespeicherte Profile als JSON sowie Design-Layouts als `.json` und `.lua`.
-- **Alpha-Kontur berechnen:** `python3 tools/alpha_contour.py --black schwarz.png --white weiss.png --profile profil.json --out profil_verifiziert.json` berechnet aus einem verlustfreien Schwarz/Weiß-Paar (PNG, TGA oder BMP) per Difference-Matting die exakten sichtbaren Pixelgrenzen (`alphaContour.visiblePixelRange` und `insetPx`).
+Die Werkzeuge laufen mit Python 3 im Projektordner. Die Installations-ZIP enthält ausschließlich das Addon.
+
+```sh
+python3 tools/extract_savedvariables.py ForeverUIStudio.lua --out profiles.json --split-dir out --designs-dir designs
+python3 tools/alpha_contour.py --black schwarz.png --white weiss.png --profile out/player.full.json --out kontur.json
+python3 tools/compare_reference.py --profile out/player.full.json --native original.png --studio studio.png --build 71346 --native-origin 120 90 --out vergleich.json
+```
+
+Verwende verlustfreie PNG-, TGA- oder BMP-Dateien. Die Alpha-Messung benötigt zwei identisch positionierte Aufnahmen mit freiem schwarzem bzw. weißem Hintergrund an mindestens zwei Bildecken. Sie prüft Reihenfolge, Kanalabweichungen, leere Bereiche und Beschnitt. Teilregionen beschreiben das zusammengesetzte Bild innerhalb des jeweiligen Rechtecks. Für eine Einzelkontur muss das Motiv isoliert sein.
+
+Für den Originalvergleich zwei gleich große Vollbilder desselben Builds, derselben UI-Skala und desselben Zustands bei identischem Hintergrund verwenden. `--native-origin` gibt die linke obere Ecke der nativen Referenzbox in physischen Bildschirm-Pixeln an. Ersetze die Beispielwerte durch die gemessene Position. Der Bericht enthält Bildprüfsummen, Anzahl und Umrissrechteck der abweichenden Pixel sowie die maximale Kanalabweichung. Die manuelle Freigabe bleibt offen. Synthetische Beispielprofile und simulierte Auflösungen sind für diesen Vergleich ausgeschlossen.
 
 ## AddonGazette
 
@@ -41,34 +72,34 @@ Mit `/foreverui hier` kannst du im Spiel den Blizzard-Frame unter dem Mauszeiger
 
 ## Mehrere Elemente in der Vorschau
 
-Ein Klick auf einen Elementnamen fügt ihn zur Ansicht hinzu oder wählt ihn aus. In der linken Menüleiste zeigt **Aktive Elemente** die Liste unabhängig vom Suchfilter. Scrolle für weitere Einträge, klicke zum Auswählen auf einen Namen oder entferne das jeweilige Element mit **×**. Ein Linksklick wählt ein sichtbares Element oder eine Teilregion aus. Umschalt + Ziehen verschiebt das ganze Element. Alt + Ziehen skaliert das ausgewählte Element (50–200 %). Position, Skalierung und Variante gelten pro Element. Messwerte und JSON beziehen sich auf die Auswahl, der Screenshot zeigt alle aktiven Elemente.
+Ein Klick auf einen Elementnamen fügt ihn zur Ansicht hinzu oder wählt ihn aus. In der linken Menüleiste zeigt **Aktive Elemente** die Liste unabhängig vom Suchfilter. Scrolle für weitere Einträge, klicke zum Auswählen auf einen Namen oder entferne das jeweilige Element mit **×**. Ein Linksklick wählt ein sichtbares Element oder eine Teilregion aus. Umschalt + Ziehen verschiebt das ganze Element. Alt + Ziehen skaliert das ausgewählte Element (5–200 %). Position, Skalierung und Variante gelten pro Element. Messwerte und JSON beziehen sich auf die Auswahl, der Screenshot zeigt alle aktiven Elemente.
 
-Wähle **Action Bars → Variante → ActionBar-Module**. Die bisherigen isolierten ActionBar-Varianten bleiben auswählbar. Jedes Häkchen schaltet einen Baustein unabhängig ein oder aus. In der Startansicht folgen auf zwölf Aktionsplätze das Mikromenü, der Schlüsselbund und die Taschen mit Rucksack. Die XP-Leiste liegt über dieser Reihe und zeigt den aktuellen Erholungszustand. Die beiden Greifen schließen sie links und rechts ab. ActionBar 2 und 3 liegen bei zugeschalteten Modulen nebeneinander über der XP-Leiste. Die Seitenumschaltung sitzt links der Hauptleiste. Beim Entfernen eines Bausteins rücken die übrigen zusammen. Das Studio zeichnet die Menü- und Taschensymbole aus den installierten WoW-Texturen. Das Charakterporträt, die angelegten Taschen und die Aktionssymbole kommen aus den Client-APIs. **Neu vermessen** aktualisiert diese Ansicht. Der JSON-Export enthält die Schalter unter `sample.modules`.
+Wähle **Action Bars → Variante → ActionBar-Module**. Die bisherigen isolierten ActionBar-Varianten bleiben auswählbar. Jedes Häkchen schaltet einen Baustein unabhängig ein oder aus. In der Startansicht folgen auf zwölf Aktionsplätze das Mikromenü, der Schlüsselbund und die Taschen mit Rucksack. Die XP-Leiste liegt über dieser Reihe, sofern der Client Erfahrung anzeigt. Bei Maximalstufe oder gesperrtem XP-Gewinn entfällt sie. Feste XP-Beispiele bleiben unabhängig davon abrufbar. Die beiden Greifen schließen sie links und rechts ab. ActionBar 2 und 3 liegen bei zugeschalteten Modulen nebeneinander über der XP-Leiste. Die Seitenumschaltung sitzt links der Hauptleiste. Beim Entfernen eines Bausteins rücken die übrigen zusammen. Das Studio zeichnet die Menü- und Taschensymbole aus den installierten WoW-Texturen. Das Charakterporträt, die angelegten Taschen und die Aktionssymbole kommen aus den Client-APIs. **Neu vermessen** aktualisiert diese Ansicht. Der JSON-Export enthält die Schalter unter `sample.modules`.
 
-Die Menütransparenz startet bei 0 %. **Menütransparenz** und **Hintergrundtransparenz** lassen sich unabhängig zwischen 0 und 100 % einstellen. Bei vollständig transparentem Menü stellt ein Schließen und erneutes Öffnen des Studios seine Sichtbarkeit wieder her.
+Die Menütransparenz startet bei 0 %. **Menütransparenz** und **Hintergrundtransparenz** lassen sich unabhängig zwischen 0 und 100 % einstellen. Das vollständig transparente Menü lässt sich mit Esc, F8 oder dem halbtransparenten Button zurückholen.
 
 ## Auflösung simulieren
 
 Unter **Auflösung** stehen **Nativ** (Startwert), **1080p** (1920 × 1080), **1440p** (2560 × 1440) und **4K UHD** (3840 × 2160) zur Wahl. Die Simulation passt die 16:9-Fläche mittig in den verfügbaren Vorschauplatz ein. Raster, Messwerte und JSON verwenden die Pixel der Zielauflösung mit dem Ursprung oben links auf dieser Fläche. Bei gleicher UI-Skala belegt ein Element denselben Anteil der simulierten Bildhöhe. Seine Pixelmaße verdoppeln sich von 1080p zu 4K.
 
-Im JSON enthält `simulation` den gewählten Modus, `previewResolution` die Messfläche und `screenResolution` die tatsächliche Clientauflösung. Die Screenshot-Funktion nimmt weiterhin das laufende WoW-Fenster in dessen tatsächlicher Auflösung auf.
+Im JSON enthält `simulation` den gewählten Modus, `previewResolution` die Messfläche und `screenResolution` die tatsächliche Clientauflösung. Die Screenshot-Funktion nimmt das laufende WoW-Fenster in dessen tatsächlicher Auflösung auf. Bei Simulation enthalten `captureViewport` und `captureRange` die physische Fläche bzw. die halboffenen Bildschirmgrenzen. Die Alpha-Auswertung verwendet dann `screenPx`. `previewOriginPx` bezeichnet stets den physischen Vorschauursprung.
 
 ## Karten
 
 | Element | Enthaltene Referenz und Zustände |
 | --- | --- |
-| PlayerFrame | Ruhender Porträtrahmen mit Name, Level, Gesundheit und Mana. Wahlweise 100/100 % oder 64/38 %. |
-| TargetFrame | Angetapptes Ziel mit teilgefüllten Balken, normal oder Elite. Der Elite-Schmuck hat den eigenen Camelot-Anker. |
-| Minimap | Runde Gesamtansicht mit Gebietskopf, Tracking, Kalender und Addon-Anzeige sowie separater Kompassrahmen. Die Gesamtansicht fordert ein eigenes natives Kartenwidget an. Wenn der Client nur ein Kartenwidget zulässt, bleiben Rahmen und Bedienelemente messbar. Der Export weist die fehlende Projektion aus. |
-| Quest Tracker | Eingeklappter Hauptkopf oder geöffneter Tracker mit Modulkopf, Quest 182 und einer Zielzeile zu Kreatur 706. Beispiel ohne POI, Filter und Questgegenstand. |
-| Action Bars | Modulare Hauptleiste mit zwölf Plätzen, zwei zusätzlichen Aktionsleisten und unabhängig schaltbaren HUD-Bausteinen. |
-| XP-Leiste | Nicht ausgeruhter Zustand mit 42 % Fortschritt. Tastatur- und Gamepad-Breite mit 20 bzw. 10 Segmenten. |
+| PlayerFrame | Volle und teilgefüllte Balken, Wut, Energie, Fokus, Runenmacht, Allianz- und Horde-PvP, Kampf, Bedrohung, Ausruhen, Leitung und Guide sowie Prozent- und Zahlenwerte. |
+| TargetFrame | Angetappt, Elite, freundlich, neutral, feindlich, selten, Boss, Ziel des Ziels, unbekannte Stufe, leichtes Ziel, schwacher Gegner ohne Mana, beide PvP-Fraktionen, Gruppenleitung und Balkentexte. Reaktionsfarben fester Zustände sind Beispielwerte. Die native Erfassung liest die tatsächliche Einfärbung. |
+| Minimap | Gesamtansicht, Kompassrahmen, Drehmodus bei 0°, Post und Beispielkoordinaten, Zoomtasten und Kopfzeile unten. Die Karte selbst bleibt ortsabhängig und kann bei nur einem erlaubten Kartenwidget fehlen. |
+| Quest Tracker | Eingeklappt, eine Zielzeile oder zwei Quests mit langem deutschem Beispieltext und Fortschrittsbalken. |
+| Action Bars | Horizontal und vertikal mit 6 oder 12 Plätzen, Angriffssymbol, 6 × 2 und 4 × 3 sowie Module mit verfügbaren Tastenkürzeln, aktiven Aktionen, Nutzbarkeit, Ladungen, Aktionsnamen, Ausrüstungsmarkierung und normalen Cooldowns. |
+| XP-Leiste | Tastatur, Gamepad, Erholungsbereich, Ruf, Maximalstufe mit verfolgtem Ruf und Ruf über XP. Fehlen beide Leisten im Spiel, meldet die native Ansicht dies ohne Ersatzgrafik. |
 
 **Nativer Gesamtzustand** ist bei PlayerFrame, TargetFrame, Minimap, Quest Tracker, Action Bars und XP-Leiste zusätzlich wählbar. Das Studio liest außerhalb des Kampfes die sichtbaren Blizzard-Kinder und Bildregionen des Originalelements und baut sie als passive Kopie im Studio auf. **Neu vermessen** erfasst den aktuellen Zustand erneut. Der TargetFrame wird bei Zielwechsel neu erfasst. Zum Vermessen eines ausgeblendeten Elements stehen die festen Beispielvarianten zur Verfügung.
 
 Die Pixelwerte beziehen sich bei der Gesamtansicht auf die kopierbaren Regionen. Gesperrte Werte, aktive Cooldown-Effekte und andere fehlende Inhalte erscheinen unter `sample.omissions`. Das native Kartenwidget zeigt den aktuellen Ort. Ein reproduzierbarer Vergleich des Karteninhalts erfordert dieselbe Spielposition und Blickrichtung. Verwende für einen Vergleich mit Blizzards Standardlayout ein unverändertes HUD.
 
-Alle Karten tragen **Nicht verifiziert**, bis ein direkter Aufnahmevergleich im passenden Client vorliegt. Die Studio-Objekte besitzen einen eigenen Elternframe. Die Einheiten- und Aktionsvorschauen verwenden ausschließlich ihre eigenen Bildregionen und lokalen Beispielwerte. Im Kampf pausiert das Studio die Vorschau und stellt sie nach Kampfende wieder her.
+Alle Karten tragen **Nicht verifiziert**, bis ein direkter Aufnahmevergleich im passenden Client vorliegt. Die Studio-Objekte besitzen einen eigenen Elternframe. Die festen Einheitenbeispiele verwenden eigene Regionen und reproduzierbare Werte. Die modulare Aktionsleiste liest zusätzlich verfügbare Clientdaten. Im Kampf pausiert das Studio die Vorschau und stellt sie nach Kampfende wieder her.
 
 ## Koordinaten und JSON
 
@@ -82,7 +113,7 @@ Der Export enthält drei getrennte Darstellungen je Teilregion.
 
 Die Umrechnung nutzt die physische Client-Auflösung, Forevers 768 Basis-Einheiten in Y und die effektive Skala jeder Region. Beide Achsen werden gegen UIParent geprüft. Fällt die Prüfung aus, bleiben die lokalen Maße verfügbar. Beim Ein- oder Ausblenden des Gitters wird keine Geometrie verschoben. Die Einzelpixelstriche ab 150 % liegen am ausgewählten Anker. Sie liegen im gleichen physischen Raster wie die Lineale.
 
-`anchors` enthält die Boxpunkte, `regions[].frameAnchors` die vom Client gemeldeten Anker. `protection` beschreibt rechteckige Reservierungsflächen. Ob ein Pixel innerhalb einer Textur sichtbar ist, lässt sich an der nativen Aufnahme überprüfen. Das Addon liest keine Bilddateien.
+`anchors` enthält die Boxpunkte, `regions[].frameAnchors` die vom Client gemeldeten Anker. `layoutAnchor` liefert den Hauptanker, `layoutAnchors` bei mehrseitiger Verankerung die vollständige Anordnung der Trackertexte und des mittleren Fortschrittsrahmens. `maskOwner` bezeichnet das maskierte Element. `protection` beschreibt rechteckige Reservierungsflächen. Ob ein Pixel innerhalb einer Textur sichtbar ist, lässt sich an der nativen Aufnahme überprüfen. Das Addon liest keine Bilddateien.
 
 ## Nachweise
 
@@ -97,7 +128,15 @@ Die vollständige Offline-Prüfung (TOC-/XML-Validierung, `luac5.1`-Syntaxprüfu
   - macOS (Homebrew): `brew install lua@5.1`
   - Windows (Scoop): `scoop install lua51`
 - **Komplette Testsuite starten:** `python3 tools/run_tests.py` (mit `--examples` werden zusätzlich die Beispielprofile in `examples/profiles.json` neu erzeugt).
-- **Direkte Lua-Aufrufe:** `lua5.1 tests/unit.lua` und `lua5.1 tests/run.lua` (auch mit `luajit` oder `texlua` lauffähig).
+- **Direkte Lua-Aufrufe:** `lua5.1 tests/unit.lua`, `lua5.1 tests/run.lua` und `lua5.1 tests/workspace.lua`.
+
+### Erneuter Quellenabgleich
+
+Mit lokalen Checkouts der in SOURCES.md genannten Forever-Stände prüft dieser Aufruf den generierten Katalog, die Profilquellen, die Vorlagennamen und die Atlas-Testdaten. Der Bericht listet auch die Differenz zu Kethos Frame-Namen auf.
+
+```sh
+python3 tools/check_sources.py /pfad/wow-ui-source/Interface/AddOns /pfad/BlizzardInterfaceResources/Resources
+```
 
 ## Releases
 

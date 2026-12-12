@@ -187,6 +187,18 @@ test("Compare handles invalid states, native variants, combat pause, and exact r
     assert(diff.matchedCount >= 1)
     assert(diff.overlayPixelRange and diff.overlayPixelRange.width > 0)
     assert(type(diff.summary) == "string" and diff.summary:find("Soll/Ist:", 1, true))
+    fixedScene.offsetX, fixedScene.offsetY = 118, 62
+    fixedScene:center()
+    liveNative.nodes.name.key = "HealthText"
+    liveNative.nodes.health:GetStatusBarTexture().key = "health"
+    local shifted = S.profile(fixedScene, canvas)
+    local after = S.compare(fixedScene, shifted, canvas)
+    assert(after.deltaLeftPx == 0 and after.deltaTopPx == 0)
+    local match
+    for _, pair in ipairs(after.matched) do
+        if pair.referenceRegion == "health" then match = pair.nativeRegion end
+    end
+    assert(match and match:match("%.health$"), tostring(match))
     fixedScene.root:Hide()
 end)
 

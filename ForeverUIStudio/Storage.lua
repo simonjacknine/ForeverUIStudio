@@ -38,12 +38,33 @@ function Store.loadSettings(defaults)
             out[k] = v
         end
     end
+    if type(saved.itemId)=="string" then
+        out.item,out.variant=1,1
+        for i,item in ipairs(S.items) do
+            if item.id==saved.itemId then
+                out.item=i
+                for j,v in ipairs(item.variants) do
+                    if v.id==saved.variantId then out.variant=j break end
+                end
+                break
+            end
+        end
+    elseif not saved.idVersion then
+        -- Legacy 0.2.0 stored indexes. Its native view was always the last variant.
+        local oldNative={3,3,3,3,7,3}
+        if S.items[out.item] and oldNative[out.item]==out.variant then out.variant=#S.items[out.item].variants end
+    end
     return out
 end
 
 function Store.saveSettings(state)
     local db = ensureDB()
     local s = db.settings
+    local item = S.items[state.item]
+    local variant = item and item.variants[state.variant]
+    s.idVersion = 1
+    s.itemId = item and item.id
+    s.variantId = variant and variant.id
     s.item = state.item
     s.variant = state.variant
     s.scale = state.scale
@@ -164,24 +185,32 @@ function Store.bundleJSON()
     return "[\n" .. table.concat(parts, ",\n") .. "\n]", #parts
 end
 
-function Store.exportAll(canvas, scale, buildStatus, target)
+local exportScenes = setmetatable({}, {__mode="k"})
+function Store.exportAll(canvas, scale, buildStatus, target, modules)
+    exportScenes[canvas] = exportScenes[canvas] or {}
+    local cache = exportScenes[canvas]
     local saved, skipped, profiles = {}, {}, {}
     for _, item in ipairs(S.items) do
         if item.catalog then break end -- Catalog includes lazy-loaded Blizzard panels, not curated export profiles.
         for _, v in ipairs(item.variants) do
             local key = item.id .. "." .. v.id
+            local temp = cache[key]
             local ok, err = pcall(function()
                 for _, template in ipairs(item.templates) do
                     assert(C_XMLUtil.GetTemplateInfo(template), "Vorlage fehlt: " .. template)
                 end
-                local temp = S.newScene(canvas, item, v)
+                local rebuild = not temp or v.isNative or v.id == "modular"
+                temp = temp or S.newScene(canvas, item, v)
+                -- A hidden native frame may become available on the next export.
+                if v.isNative or v.id == "modular" then cache[key] = temp end
+                if v.id=="modular" then temp.modules=S.copyActionModules(modules) end
                 temp.root:SetScale(scale or 1)
                 temp.root:Show()
-                local builtOk, builtErr = pcall(v.capture or item.build, temp, v)
-                if not builtOk then
-                    temp.root:Hide()
-                    error(builtErr)
+                if rebuild then (v.capture or item.build)(temp, v) end
+                if v.id=="modular" then
+                    assert(#temp.parts>0,temp.sample.xpHiddenReason or "Keine aktiven Module")
                 end
+                cache[key] = temp
                 temp.buildStatus = buildStatus
                 if temp.onScale then temp:onScale() end
                 temp:center()
@@ -191,6 +220,7 @@ function Store.exportAll(canvas, scale, buildStatus, target)
                 saved[#saved + 1] = prof.profileId
                 profiles[#profiles + 1] = prof
             end)
+            if temp then temp.root:Hide() end
             if not ok then
                 skipped[#skipped + 1] = {profileId = key, reason = tostring(err)}
             end
