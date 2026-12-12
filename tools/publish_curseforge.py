@@ -43,11 +43,45 @@ def read_changelog(release):
     return text
 
 
-def resolve_versions(rows, pins, flavors):
+def resolve_type_id(flavor, pin, version_types):
+    if 'gameVersionTypeID' in pin:
+        type_id = pin['gameVersionTypeID']
+        if not isinstance(type_id, int):
+            raise PublishError(f'Invalid gameVersionTypeID for {flavor}.')
+        return type_id
+    if not version_types:
+        return None
+    slug = pin.get('gameVersionTypeSlug')
+    type_name = pin.get('gameVersionTypeName')
+    if slug or type_name:
+        matches = [row for row in version_types
+                   if (not slug or row.get('slug') == slug)
+                   and (not type_name or row.get('name') == type_name)]
+        if len(matches) != 1 or not isinstance(matches[0].get('id'), int):
+            raise PublishError(f'CurseForge game version type for {flavor} is missing or ambiguous.')
+        return matches[0]['id']
+    return None
+
+
+def resolve_versions(rows, pins, flavors, version_types=None):
     result = {}
     for flavor in flavors:
-        name = '.'.join(pins[flavor]['version'].split('.')[:3])
-        matches = [row for row in rows if row.get('name') == name]
+        pin = pins[flavor]
+        name = '.'.join(pin['version'].split('.')[:3])
+        type_id = resolve_type_id(flavor, pin, version_types)
+        matches = [row for row in rows
+                   if row.get('name') == name
+                   and (type_id is None or row.get('gameVersionTypeID') == type_id)]
+        if len(matches) > 1 and type_id is None and version_types:
+            needle = flavor.lower()
+            matching_types = {
+                row['id'] for row in version_types
+                if isinstance(row.get('id'), int)
+                and (needle in str(row.get('name', '')).lower() or needle in str(row.get('slug', '')).lower())
+            }
+            narrowed = [row for row in matches if row.get('gameVersionTypeID') in matching_types]
+            if len(narrowed) == 1:
+                matches = narrowed
         if len(matches) != 1 or not isinstance(matches[0].get('id'), int):
             raise PublishError(f'CurseForge game version {name} ({flavor}) is missing or ambiguous.')
         result[flavor] = matches[0]['id']
@@ -197,6 +231,8 @@ def main():
     flavors = list(FLAVORS)
     pins = json.loads((ROOT / 'tools/client-versions.json').read_text(encoding='utf-8'))['flavors']
     token = os.environ.get('CF_API_TOKEN', '')
+    version_types = None
+    needs_types = any(pins[f].get('gameVersionTypeSlug') or pins[f].get('gameVersionTypeName') for f in flavors)
     if args.offline_versions:
         print('OFFLINE VERSION FIXTURE: version IDs are simulated/captured; uploading is disabled.')
         rows = json.loads(args.offline_versions.read_text(encoding='utf-8'))
@@ -204,7 +240,22 @@ def main():
         if not token:
             raise PublishError('Set CF_API_TOKEN to a CurseForge Upload API token, or use --offline-versions for a dry run.')
         rows = cf_json('/game/versions', token)
-    versions = resolve_versions(rows, pins, flavors)
+        if needs_types:
+            version_types = cf_json('/game/version-types', token)
+    try:
+        versions = resolve_versions(rows, pins, flavors, version_types)
+    except PublishError:
+        if args.offline_versions or version_types is not None:
+            raise
+        # Lazily fetch version types only when a version string matches multiple CurseForge game version types.
+        has_duplicate_name = any(
+            sum(1 for row in rows if row.get('name') == '.'.join(pins[f]['version'].split('.')[:3])) > 1
+            for f in flavors
+        )
+        if not has_duplicate_name:
+            raise
+        version_types = cf_json('/game/version-types', token)
+        versions = resolve_versions(rows, pins, flavors, version_types)
     filenames = [archive_name(version, revision)]
     # Some release tools publish before attaching assets. Read-only waiting is safe.
     for attempt in range(13):

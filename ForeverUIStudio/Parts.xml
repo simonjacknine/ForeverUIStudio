@@ -1,14 +1,14 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
     <!-- Visual declarations from StatusTrackingBar.xml and StatusTrackingBarTemplate.xml.
-         Let the client resolve the original implicit texture anchors and atlas sizing. -->
+         Explicit setAllPoints anchors ensure both textures stretch to the container bounds. -->
     <Frame name="ForeverUIStudioXPBorderTemplate" virtual="true">
         <Layers><Layer level="OVERLAY">
-            <Texture parentKey="BarFrameTexture" atlas="UI-HUD-ExperienceBar-Frame" useAtlasSize="true"/>
+            <Texture parentKey="BarFrameTexture" atlas="UI-HUD-ExperienceBar-Frame" setAllPoints="true"/>
         </Layer></Layers>
     </Frame>
     <Frame name="ForeverUIStudioXPBackgroundTemplate" virtual="true">
         <Layers><Layer level="BACKGROUND">
-            <Texture parentKey="Background" atlas="UI-HUD-ExperienceBar-Background"/>
+            <Texture parentKey="Background" atlas="UI-HUD-ExperienceBar-Background" setAllPoints="true"/>
         </Layer></Layers>
     </Frame>
 </Ui>

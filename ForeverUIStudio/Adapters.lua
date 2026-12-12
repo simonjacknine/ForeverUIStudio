@@ -57,7 +57,7 @@ local function unit(s,v)
         level:SetTextColor(1,1,1)
     else
         local c=QuestDifficultyColors.standard
-        level:SetVertexColor(c.r,c.g,c.b)
+        level:SetTextColor(c.r,c.g,c.b)
     end
     s.resources[template]={type="fontTemplate",font="WhiteLargeNumberFont"}
     s:place("level",level,template,"font","CENTER","levelCircle","CENTER",0,-.5,true)
@@ -98,11 +98,18 @@ local function minimapCluster(s)
     if ok then
         map:SetSize(198,198)
         s:place("mapViewport",map,"ui-hud-minimap-frame-generic-mask","nativeRenderer","CENTER","compass","CENTER",0,0,true)
-        -- A child frame draws above the parent's regions. Put the native compass on a separate, higher layer.
+        -- A child frame draws above the parent's regions. Layer compass above the map and cluster controls above compass.
         local front=CreateFrame("Frame",nil,s.root)
         front:SetAllPoints(s.root)
         front:SetFrameLevel(map:GetFrameLevel()+1)
         s.nodes.compass:SetParent(front)
+        local chrome=CreateFrame("Frame",nil,s.root)
+        chrome:SetAllPoints(s.root)
+        chrome:SetFrameLevel(front:GetFrameLevel()+1)
+        for _,key in ipairs({"header","zone","trackingBack","tracking","calendar","addons","addonCount"}) do
+            s.nodes[key]:SetParent(chrome)
+        end
+        s.frontLevel=chrome:GetFrameLevel()+1
     else
         local viewport=CreateFrame("Frame",nil,s.root)
         viewport:SetSize(198,198)
@@ -151,7 +158,7 @@ local function tracker(s,v)
     primary:SetPoint("TOPLEFT",s.root,"TOPLEFT")
     primary.MinimizeButton:SetScript("OnClick",nil)
     primary.MinimizeButton:EnableMouse(false)
-    primary.FilterButton:Hide()
+    if primary.FilterButton then primary.FilterButton:Hide() end
     primary:EnableMouse(false)
     primary:SetCollapsed(not full)
     primary.Text:SetText(assert(TRACKER_ALL_OBJECTIVES))
@@ -181,7 +188,6 @@ local function tracker(s,v)
     track("header",header.Background,headerAtlas,"CENTER","nativeHeader","CENTER",0,0)
     track("headerTitle",header.Text,"ObjectiveTrackerHeaderFont","LEFT","nativeHeader","LEFT",7,0,"font")
     track("toggle",header.MinimizeButton:GetNormalTexture(),toggleAtlas,"CENTER","nativeToggle","CENTER",0,0)
-    s.resources.ObjectiveTrackerHeaderFont={type="font"}
     s.sample.questID=182
     s.sample.creatureID=706
     do
@@ -193,11 +199,12 @@ local function tracker(s,v)
         line:EnableMouse(false)
         line:SetWidth(240)
         line:SetPoint("TOPLEFT",title,"BOTTOMLEFT",0,-4)
+        line.Text:SetWidth(234)
         line.Text:SetText("Frostmane Troll Whelp: 2/5")
         local normal=OBJECTIVE_TRACKER_COLOR.Normal
         line.Text:SetTextColor(normal.r,normal.g,normal.b)
         line.Dash:SetTextColor(normal.r,normal.g,normal.b)
-        line:SetHeight(line.Text:GetStringHeight())
+        line:SetHeight(math.max(12,math.ceil(line.Text:GetStringHeight())))
         track("nativeLine",line,"ObjectiveTrackerLineTemplate","TOPLEFT","quest","BOTTOMLEFT",0,-4,"layout")
         track("dash",line.Dash,"ObjectiveTrackerLineFont","TOPLEFT","nativeLine","TOPLEFT",0,1,"font")
         track("objective",line.Text,"ObjectiveTrackerLineFont","LEFT","dash","RIGHT",0,0,"font")
@@ -216,7 +223,7 @@ local function xp(s,v)
     bg:SetSize(w-3,14)
     bg:SetPoint("BOTTOMLEFT",s.root,"BOTTOMLEFT",1,2)
     s:register("background",bg.Background,bgAtlas,"texture",
-        {point="CENTER",relative="experience",relativePoint="CENTER",dx=0,dy=0})
+        {point="BOTTOMLEFT",relative="native",relativePoint="BOTTOMLEFT",dx=1,dy=2})
     s:bar("experience","UI-HUD-ExperienceBar-Fill-Experience",w-3,14,42,"BOTTOMLEFT",nil,"BOTTOMLEFT",1,2,true)
     s.nodes.experience:SetFrameLevel(bg:GetFrameLevel()+1)
     local atlas="UI-HUD-ExperienceBar-Frame"
@@ -228,11 +235,20 @@ local function xp(s,v)
         {point="CENTER",relative="native",relativePoint="CENTER",dx=0,dy=0})
     local divider="ui-hud-experiencebar-divider"
     s:atlasInfo(divider)
+    local dividers={}
     for i=1,n-1 do
         local d=CreateFrame("Frame",nil,overlay,"StatusBarDividerTemplate")
-        PixelUtil.SetPoint(d,"LEFT",s.root,"LEFT",w*i/n,0)
+        local x=w*i/n
+        PixelUtil.SetPoint(d,"LEFT",s.root,"LEFT",x,0)
+        dividers[i]={frame=d,x=x}
         s:register("divider"..i,d.BarDividerTexture,divider,"texture",
-            {point="LEFT",relative="native",relativePoint="LEFT",dx=w*i/n,dy=0,snapping="PixelUtil.SetPoint"},false)
+            {point="LEFT",relative="native",relativePoint="LEFT",dx=x,dy=0,snapping="PixelUtil.SetPoint"},false)
+    end
+    function s:onScale()
+        for _,entry in ipairs(dividers) do
+            entry.frame:ClearAllPoints()
+            PixelUtil.SetPoint(entry.frame,"LEFT",s.root,"LEFT",entry.x,0)
+        end
     end
 end
 
@@ -260,9 +276,9 @@ S.items={
     item("quests","Quest Tracker","QuestObjectiveTracker",{"ObjectiveTrackerContainerHeaderTemplate","ObjectiveTrackerModuleHeaderTemplate","ObjectiveTrackerLineTemplate"},tracker,
         variants({"empty","Eingeklappt · keine Zeilen"},{"line","Geöffnet · eine Zielzeile"}),
         {"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerModule.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerBlock.lua","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerFonts.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.xml","Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.lua","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
-    item("actions","Action Bars","MultiBarRight",{"ActionButtonTemplate"},actions,
-        variants({"h6","Horizontal · 6",axis="x",count=6},{"v6","Vertikal · 6",axis="y",count=6},{"h12","Horizontal · 12",axis="x",count=12},{"v12","Vertikal · 12",axis="y",count=12},{"attack","6 Slots · Angriff",axis="x",count=6,spell=6603}),
-        {"Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml","Blizzard_ActionBar/Mainline/ActionButtonOverrides.lua","Blizzard_ActionBar/Shared/ActionBar.lua","Blizzard_ActionBar/Shared/MultiActionBars.xml","Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua"}),
+    item("actions","Action Bars","MainActionBar",{},S.buildActionBar,
+        variants({"h6","Horizontal · 6",axis="x",count=6,capture=actions},{"v6","Vertikal · 6",axis="y",count=6,capture=actions},{"h12","Horizontal · 12",axis="x",count=12,capture=actions},{"v12","Vertikal · 12",axis="y",count=12,capture=actions},{"attack","6 Slots · Angriff",axis="x",count=6,spell=6603,capture=actions},{"modular","ActionBar-Module"}),
+        {"Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua","Blizzard_EditMode/Shared/EditModeManager.lua","Blizzard_EditMode/Mainline/EditModePresetLayouts.lua","Blizzard_MicroMenu/Mainline/MainMenuBarMicroMenuTemplate.xml","Blizzard_ActionBar/Mainline/MainActionBar.xml","Blizzard_ActionBar/Camelot/MainMenuBarEndCaps.xml","Blizzard_ActionBar/Mainline/ActionButtonTemplate.xml","Blizzard_ActionBar/Shared/MultiActionBars.xml","Blizzard_MicroMenu/Camelot/MainMenuBarMicroMenu.xml","Blizzard_MainMenuBarBagButtons/Camelot/MainMenuBarBagButtons.xml","Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua"}),
     item("xp","XP-Leiste","MainStatusTrackingBarContainer",{"ExpStatusBarTemplate","StatusBarDividerTemplate"},xp,
         variants({"keyboard","Tastatur · 20 Segmente"},{"gamepad","Gamepad · 10 Segmente"}),
         {"Blizzard_StatusTrackingBar/Camelot/StatusTrackingBarConstants.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingManagerOverrides.lua","Blizzard_StatusTrackingBar/Mainline/ExpBarOverrides.lua","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml","Blizzard_StatusTrackingBar/Mainline/StatusTrackingBar.xml"})
