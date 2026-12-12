@@ -164,9 +164,10 @@ function Store.bundleJSON()
     return "[\n" .. table.concat(parts, ",\n") .. "\n]", #parts
 end
 
-function Store.exportAll(canvas, scale, buildStatus)
+function Store.exportAll(canvas, scale, buildStatus, target)
     local saved, skipped, profiles = {}, {}, {}
     for _, item in ipairs(S.items) do
+        if item.catalog then break end -- Catalog includes lazy-loaded Blizzard panels, not curated export profiles.
         for _, v in ipairs(item.variants) do
             local key = item.id .. "." .. v.id
             local ok, err = pcall(function()
@@ -184,7 +185,7 @@ function Store.exportAll(canvas, scale, buildStatus)
                 temp.buildStatus = buildStatus
                 if temp.onScale then temp:onScale() end
                 temp:center()
-                local prof = S.profile(temp, canvas)
+                local prof = S.profile(temp, canvas, target)
                 temp.root:Hide()
                 Store.saveProfile(prof)
                 saved[#saved + 1] = prof.profileId

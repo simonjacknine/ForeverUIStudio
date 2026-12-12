@@ -71,7 +71,7 @@ function S.rulers(canvas)
         clear(labels)
         local factor=profile.baseUnitToPixels
         if type(factor)~="number" or factor<=0 then return end
-        local k=factor*self:GetEffectiveScale()
+        local k=factor*self:GetEffectiveScale()/(profile.simulation and canvas:GetScale() or 1)
         if k<=0 then return end
         local w,h=self:GetWidth()*k,self:GetHeight()*k
         if w<=0 or h<=0 then return end
@@ -109,7 +109,11 @@ function S.rulers(canvas)
             local main=y%major==0
             line(0,y,w,1,1,1,1,main and .25 or .09)
             line(0,y,main and 9 or 4,1,.7,.8,.9,1)
-            if main and y>0 then label(y,3,y+1) end
+            if main and y>0 then
+                label(y,3,y+1)
+                -- The sidebar overlays the left edge of the full-screen canvas.
+                label(y,w-44*k,y+1)
+            end
         end
         -- Optional live native comparison outline (dashed magenta) for Soll/Ist-Abgleich.
         if compareRange and compareRange.left and compareRange.width>0 and compareRange.height>0 then

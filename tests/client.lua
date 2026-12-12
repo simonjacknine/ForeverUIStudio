@@ -145,6 +145,7 @@ function frames:GetEffectiveScale() return self.scale*(self.parent and self.pare
 function frames:SetSize(w,h) self.w,self.h=w,h if self.kind=="StatusBar" then updateBarFill(self) end end
 function frames:SetWidth(w) self.w=w if self.kind=="StatusBar" then updateBarFill(self) end end
 function frames:SetHeight(h) self.h=h if self.kind=="StatusBar" then updateBarFill(self) end end
+function frames:SetIgnoreParentAlpha(value) self.ignoreAlpha=value end
 function frames:SetPoint(p,rel,rp,x,y)
     if type(rel)=="number" then x,y,rel,rp=rel,rp,self.parent,p end
     self.anchors[p]={rel or self.parent,rp or p,x or 0,y or 0}
@@ -163,6 +164,7 @@ end
 function frames:ClearAllPoints() self.anchors={} self.all=nil end
 function frames:SetAllPoints(parent) self.all=parent or self.parent end
 function frames:GetRect()
+    if api.emptyBarFill and self.fillOwner and self.fillOwner:GetValue()==0 then return end
     if self==UIParent then return 0,0,self.w,self.h end
     if self.all then return self.all:GetRect() end
     local qs=self:GetEffectiveScale()
@@ -248,6 +250,7 @@ function frames:SetAtlas(atlas) assert(C_Texture.GetAtlasInfo(atlas),atlas) self
 function frames:GetAtlas() return self.atlas end
 function frames:UpdateScrollChildRect() self.scrollUpdated=(self.scrollUpdated or 0)+1 end
 function frames:SetVerticalScroll(v) self.verticalScroll=v end
+function frames:GetVerticalScroll() return self.verticalScroll or 0 end
 for _,k in ipairs({"EnableMouseWheel","SetJustifyV","SetShadowColor","SetShadowOffset","SetSpacing",
     "SetWordWrap","SetNonSpaceWrap","SetMaxLines","EnableMouse","SetAutoFocus","SetMaxLetters",
     "SetValueStep","SetObeyStepOnDrag","SetMultiLine","SetFontObject","SetScrollChild",

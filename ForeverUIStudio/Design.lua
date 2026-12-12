@@ -95,8 +95,7 @@ function Stage:buildNodeVisual(node)
     local item, v
     if node.source.kind == "custom" then
         local targetObj = node.source.frameObj
-        local spec = S.customItem(node.source.frameName, targetObj)
-        item, v = spec.item, spec.variant
+        item, v = S.customItem(node.source.frameName, targetObj)
     else
         item, v = findItemAndVariant(node.source.itemId, node.source.variantId)
     end
@@ -125,6 +124,17 @@ function Stage:buildNodeVisual(node)
     if node.source.subElement then
         local keep = partMasksFor(scene, node.source.subElement)
         local found = false
+        local ancestors = {}
+        local function keepParents(obj)
+            local parent = obj and obj.GetParent and obj:GetParent()
+            while parent and parent ~= scene.root and not ancestors[parent] do
+                ancestors[parent] = true
+                parent = parent:GetParent()
+            end
+        end
+        for _, part in ipairs(scene.parts) do
+            if keep[part.id] then keepParents(part.obj) end
+        end
         for _, part in ipairs(scene.parts) do
             if keep[part.id] then
                 if part.id == node.source.subElement then found = true end
@@ -132,6 +142,8 @@ function Stage:buildNodeVisual(node)
                 if part.role ~= "mask" and part.role ~= "layout" then
                     visibleParts[#visibleParts + 1] = part
                 end
+            elseif ancestors[part.obj] then
+                part.obj:Show()
             else
                 if part.obj and part.obj.Hide then part.obj:Hide() end
             end
@@ -762,7 +774,17 @@ function Stage:loadData(data)
     self.name = tostring(data.designName or "Geladenes Layout")
     self.gridSnap = tonumber(data.gridSnap) or 0
     local pendingAnchors = {}
-    for _, spec in ipairs(data.nodes) do
+    local layerOrder = {}
+    for index, spec in ipairs(data.nodes) do
+        local z = tonumber(spec.zIndex)
+        layerOrder[#layerOrder + 1] = {spec = spec, index = index, z = G.number(z) and z or index}
+    end
+    table.sort(layerOrder, function(a, b)
+        if a.z == b.z then return a.index < b.index end
+        return a.z < b.z
+    end)
+    for _, item in ipairs(layerOrder) do
+        local spec = item.spec
         local src = spec.source or {}
         local node = self:addNode({
             id = spec.id,
