@@ -209,7 +209,7 @@ for _,item in ipairs(S.items) do
         s.root:Hide()
     end
 end
-assert(#examples==22 and checks==132)
+assert(#examples==58 and checks==#examples*6)
 
 -- Verify 0%-filled StatusBar, ColorTexture, string path, unsliced/sliced texture, StatusBar overlay Z-order, and pool reset.
 do
@@ -287,6 +287,8 @@ assert(isolated.nodes.mapViewport.kind=="Frame" and not isolated.nodes.mapViewpo
 api.denyMap=false
 isolated.root:Hide()
 
+dofile("tests/references.lua")(S,canvas)
+
 local function region(p,id)
     for _,r in ipairs(p.regions) do if r.id==id then return r end end
     error(id)
@@ -298,6 +300,27 @@ near(byId["actions.h6"].widthUI,286) -- 6 x 45, 5 gaps of 2, normal texture exte
 near(byId["actions.v6"].heightUI,286)
 near(byId["xp.keyboard"].widthUI,1192)
 near(byId["xp.gamepad"].widthUI,596)
+assert(byId["player.energy"].sample.powerType=="Energy" and byId["player.rage"].sample.powerType=="Rage")
+assert(region(byId["player.horde"],"pvp") and region(byId["player.combat"],"attack"))
+assert(byId["target.hostile"].sample.reaction==2 and not byId["target.hostile"].sample.tapped)
+assert(region(byId["target.rare"],"rare") and region(byId["target.tot"],"portraitMask"))
+assert(region(byId["minimap.rotated"],"underlay") and region(byId["minimap.indicators"],"mail"))
+assert(byId["quests.multi"].sample.rows==3 and region(byId["quests.multi"],"progress"))
+local left=region(byId["quests.multi"],"progressBorderLeft")
+local right=region(byId["quests.multi"],"progressBorderRight")
+local mid=region(byId["quests.multi"],"progressBorderMid")
+assert(left.layoutAnchor.dx==-3 and right.layoutAnchor.dx==3)
+assert(#region(byId["quests.multi"],"objective").frameAnchors==3)
+assert(mid.frameAnchors[1].relative==left.id and mid.frameAnchors[2].relative==right.id)
+assert(mid.layoutAnchor.relative==left.id and mid.layoutAnchors[2].relative==right.id)
+assert(#mid.frameAnchors==2 and #region(byId["quests.multi"],"objective").layoutAnchors==3)
+assert(region(byId["xp.rested"],"restedTick") and byId["xp.max"].sample.maximumLevel)
+for _,id in ipairs({"actions.grid","actions.compact"}) do
+    local p=byId[id]
+    local row2=region(p,"slot"..(p.sample.columns+1)).localUI
+    near(row2.left,region(p,"slot1").localUI.left)
+    assert(row2.top>region(p,"slot1").localUI.top)
+end
 
 local bar=byId["actions.modular"]
 assert(region(bar,"mainSlot12") and region(bar,"xpDivider19"))
@@ -445,7 +468,7 @@ api.click("In DB (1)")
 assert(ForeverUIStudioDB.profiles["player.full"] and ForeverUIStudioDB.profiles["player.full"].json:find('"profileId":"player.full"',1,true))
 api.click("Alle Varianten exportieren")
 assert(exportFrame:IsShown() and exportFrame.box:GetText():find('"profileId":"xp.gamepad"',1,true))
-assert(S.storage.countProfiles()==22,"Sammel-Export muss alle 22 Varianten in SavedVariables sichern")
+assert(S.storage.countProfiles()==58,"Sammel-Export muss alle 58 Varianten in SavedVariables sichern")
 api.click("Schließen")
 
 -- Free-frame inspector via slash command and via mouse picker.
@@ -668,7 +691,8 @@ do
         end,
     }
     ToggleCharacter=function() opens=opens+1 CharacterFrame:Show() end
-    api.click("Charakterfenster")
+    api.click("Charakterfenster  ·  Ungeprüft")
+    assert(S.previewStatus(character)=="Nur Layout")
     assert(loads==1 and not CharacterFrame:IsShown())
     api.click("Frame und Quelldatei")
     assert(exportFrame.box:GetText():find(character.sources.frameXML,1,true))
@@ -677,6 +701,7 @@ do
     assert(not win:IsShown() and opens==1 and CharacterFrame:IsVisible())
     api.click("Zurück ins Studio")
     assert(win:IsShown() and CharacterFrame:IsVisible())
+    assert(S.previewStatus(character)=="Bereit")
     api.click("JSON kopieren")
     assert(exportFrame.box:GetText():find("file:1234",1,true))
     api.click("Schließen")

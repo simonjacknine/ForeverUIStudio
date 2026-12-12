@@ -56,13 +56,15 @@ function Scene:font(id,font,text,w,h,justify,...)
     return self:place(id,f,font,"font",...)
 end
 
-function Scene:mask(id,owner,atlas,w,h,relative,point,x,y)
+function Scene:mask(id,owner,atlas,w,h,relative,point,x,y,ownerId)
     local info=self:atlasInfo(atlas)
     local mask=self.root:CreateMaskTexture()
     mask:SetAtlas(atlas,false,nil,true,"CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
     mask:SetSize(w or info.width,h or info.height)
     owner:AddMaskTexture(mask)
     self:place(id,mask,atlas,"mask",point,relative,point,x,y)
+    -- The positioning anchor can differ from the texture that is being masked.
+    self.parts[#self.parts].maskOwner=ownerId or relative
 end
 
 function Scene:bar(id,atlas,w,h,value,...)

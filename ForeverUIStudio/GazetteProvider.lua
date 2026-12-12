@@ -59,10 +59,10 @@ local releasesEn = {
     },
 }
 
-local function addStudioUpdate(releases, headline, lines)
+local function addStudioUpdate(releases, headline, lines, version)
     releases[#releases + 1] = {
-        id = 2,
-        version = "0.2.0",
+        id = #releases+1,
+        version = version or "0.2.0",
         date = "2026-12-12",
         headline = headline,
         lines = lines,
@@ -79,6 +79,21 @@ addStudioUpdate(releasesEn, "Frame catalog and modular action bars", {
     "Preview multiple elements together and configure the action bar from individual modules.",
     "Simulate 1080p, 1440p and 4K. The inspector, Design Mode and JSON export remain available.",
 })
+
+addStudioUpdate(releasesDe, "Arbeitsfläche, Layout-Verlauf und neue Forever-Varianten", {
+    "F8 blendet die Studio-GUI aus. Esc oder der halbtransparente Button holt sie zurück.",
+    "58 Varianten, HUD-Filter, Solo-Ansicht und physische Messwerte für Alpha-Paare.",
+    "Neue Porträt- und Zielzustände, korrigierte Questanker und gestapelte Ruf- und XP-Leisten.",
+    "Der Designer erhält Masken und die Modulwahl. Der Katalog zeigt die letzte Erfassung an.",
+    "Strg+Z und Strg+Y, Gruppen, Komponenten und geschützter Layout-Import.",
+}, "1.0.0")
+addStudioUpdate(releasesEn, "Workspace, layout history and new Forever variants", {
+    "F8 hides the Studio UI. Esc or the translucent button brings it back.",
+    "58 variants, HUD filters, solo preview and screen coordinates for alpha pairs.",
+    "New portrait and target states, corrected quest anchors and stacked reputation and XP bars.",
+    "Design Mode preserves masks and action bar modules. The catalog shows the latest capture status.",
+    "Ctrl+Z and Ctrl+Y, groups, components and transactional layout import.",
+}, "1.0.0")
 
 local releases = isGerman and releasesDe or releasesEn
 local installed = releases[#releases]

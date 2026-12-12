@@ -9,6 +9,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import alpha_contour as ac
+import compare_reference as cr
 import extract_savedvariables as sv
 
 
@@ -173,6 +174,45 @@ ForeverUIStudioDB = {{
         self.assertEqual(contour['semiTransparentPixels'], 12)
         self.assertEqual(contour['opaquePixels'], 13 * 12)
         self.assertEqual(result['regions'][0]['alphaContour']['insetPx'], {'left': 2, 'top': 3, 'right': 4, 'bottom': 1})
+
+    def test_alpha_control_and_physical_bounds(self):
+        black, white = composite_pair(20, 12, (6, 4, 10, 7), lambda x, y: (32, 90, 77, 1))
+        a, b = self.dir / "a.png", self.dir / "b.png"
+        write_png(a, 20, 12, black)
+        write_png(b, 20, 12, white)
+        box = {"left": 5, "top": 3, "right": 11, "bottom": 8}
+        p = {"simulation": {"mode": "4K"}, "screenResolution": {"width": 20, "height": 12},
+             "reference": {"pixelRange": dict(box, left=500), "captureRange": box}}
+        result = ac.enrich_profile(p, a, b)
+        self.assertEqual(result["alphaContour"]["opaquePixels"], 12)
+        self.assertEqual(result["alphaContour"]["coordinates"], "screenPx")
+        for paths in ((a, a), (b, a), (b, b)):
+            self.assertEqual(ac.enrich_profile(p, *paths)["verification"], "Nicht verifiziert")
+        for area in (dict(box, left=-1), dict(box, left=0, right=2), None):
+            p["reference"]["captureRange"] = area
+            self.assertEqual(ac.enrich_profile(p, a, b)["verification"], "Nicht verifiziert")
+
+    def test_native_reference_diff(self):
+        p = {"profileId": "player.full", "client": {"build": "71346", "interface": 16001},
+             "globalUIScale": .8, "previewScale": 1, "previewOriginPx": {"x": 1, "y": 2},
+             "screenResolution": {"width": 20, "height": 12},
+             "reference": {"pixelRange": {"left": 5, "top": 2, "width": 4, "height": 3}}}
+        a, b = self.dir / "native.png", self.dir / "studio.png"
+        def shape(x, y):
+            return 60, 110, 150, 1
+        native, _ = composite_pair(20, 12, (2, 1, 6, 4), shape)
+        rendered, _ = composite_pair(20, 12, (6, 4, 10, 7), shape)
+        write_png(a, 20, 12, native)
+        write_png(b, 20, 12, rendered)
+        result = cr.compare(p, a, b, "71346", (2, 1))
+        self.assertEqual(result["differentPixels"], 0)
+        self.assertEqual(result["verification"], "Manuelle Abnahme offen")
+        rendered[5][7] = (61, 110, 150)
+        write_png(b, 20, 12, rendered)
+        result = cr.compare(p, a, b, "71346", (2, 1))
+        self.assertEqual(result["differenceBoundsInCrop"], [1, 1, 2, 2])
+        with self.assertRaises(ValueError):
+            cr.compare(p, a, b, "71139", (2, 1))
 
     def test_alpha_contour_tga_bottom_origin(self):
         def shape(x, y):

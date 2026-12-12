@@ -183,6 +183,11 @@ def load_rgb(path):
 def measure_box_alpha(black_rgb, white_rgb, width, height, pixel_range, offset_x=0, offset_y=0, threshold=0.01):
     if not isinstance(pixel_range, dict) or 'left' not in pixel_range:
         return {'status': 'Nicht verfügbar', 'reason': 'Keine Pixelkalibrierung im Profil'}
+    if not 0 <= threshold < 1:
+        raise ImageError("Threshold must be between 0 (inclusive) and 1 (exclusive)")
+    if (pixel_range['left'] + offset_x < 0 or pixel_range['top'] + offset_y < 0
+            or pixel_range['right'] + offset_x > width or pixel_range['bottom'] + offset_y > height):
+        return {'status': 'Nicht verifiziert', 'reason': 'Beschnitt der Messfläche'}
     left = max(0, int(pixel_range['left']) + offset_x)
     top = max(0, int(pixel_range['top']) + offset_y)
     right = min(width, int(pixel_range['right']) + offset_x)
@@ -197,7 +202,12 @@ def measure_box_alpha(black_rgb, white_rgb, width, height, pixel_range, offset_x
         row = y * width * 3
         for x in range(left, right):
             i = row + x * 3
-            diff = ((white_rgb[i] - black_rgb[i]) + (white_rgb[i + 1] - black_rgb[i + 1]) + (white_rgb[i + 2] - black_rgb[i + 2])) / (3.0 * 255.0)
+            dr = white_rgb[i] - black_rgb[i]
+            dg = white_rgb[i+1] - black_rgb[i+1]
+            db = white_rgb[i+2] - black_rgb[i+2]
+            if min(dr, dg, db) < -2 or max(dr, dg, db) - min(dr, dg, db) > 4:
+                return {'status': 'Nicht verifiziert', 'reason': 'Falsche Reihenfolge oder veränderter Bildinhalt'}
+            diff = (dr + dg + db) / 765.0
             alpha = max(0.0, min(1.0, 1.0 - diff))
             if alpha > threshold:
                 if x < min_x:
@@ -218,7 +228,7 @@ def measure_box_alpha(black_rgb, white_rgb, width, height, pixel_range, offset_x
     total = opaque + semi + transparent
     if max_x < min_x or max_y < min_y:
         return {
-            'status': 'Verifiziert (Alpha-Paar)',
+            'status': 'Nicht verifiziert', 'reason': 'Keine sichtbaren Pixel',
             'method': 'Difference-Matting (#000000/#FFFFFF)',
             'threshold': threshold,
             'visiblePixelRange': None,
@@ -277,15 +287,50 @@ def enrich_profile(profile, black_path, white_path, offset_x=None, offset_y=None
     ww, wh, white_rgb = load_rgb(white_path)
     if (bw, bh) != (ww, wh):
         raise ImageError(f'Screenshot size mismatch: black={bw}x{bh}, white={ww}x{wh}')
-    ox, oy = resolve_offsets(profile, bw, bh, offset_x, offset_y)
+    profile['verification'] = 'Nicht verifiziert'
+    for region in profile.get('regions') or []:
+        region.pop('alphaContour', None)
+
+    def reject(reason):
+        profile['alphaContour'] = {'status': 'Nicht verifiziert', 'reason': reason}
+        return profile
+
     ref = profile.get('reference') or {}
-    contour = measure_box_alpha(black_rgb, white_rgb, bw, bh, ref.get('pixelRange'), ox, oy, threshold)
+    if profile.get('clipped'):
+        return reject('Auswahl in der Vorschau beschnitten')
+    screen = profile.get('screenResolution', {})
+    full = (screen.get('width'), screen.get('height')) == (bw, bh)
+    if profile.get('simulation'):
+        if not full or not ref.get('captureRange') or offset_x is not None or offset_y is not None:
+            return reject('Simulation erfordert ein vollständiges Bild mit physischen Messwerten')
+        key, ox, oy = 'captureRange', 0, 0
+    else:
+        preview = profile.get('previewResolution', {})
+        if screen.get('width') and not full and (bw, bh) != (preview.get('width'), preview.get('height')) and offset_x is None and offset_y is None:
+            return reject('Bildgröße passt weder zu Bildschirm noch Vorschau')
+        key = 'pixelRange'
+        ox, oy = resolve_offsets(profile, bw, bh, offset_x, offset_y)
+
+    # A clean capture must have free black/white background in the corners.
+    corners = [0, (bw-1)*3, (bh-1)*bw*3, (bw*bh-1)*3]
+    if sum(max(black_rgb[i:i+3]) <= 2 and min(white_rgb[i:i+3]) >= 253 for i in corners) < 2:
+        return reject('Schwarz-Weiß-Kontrollflächen fehlen oder sind vertauscht')
+
+    def measure(area):
+        result = measure_box_alpha(black_rgb, white_rgb, bw, bh, area.get(key), ox, oy, threshold)
+        result['coordinates'] = 'screenPx' if key == 'captureRange' else 'previewPx'
+        return result
+
+    contour = measure(ref)
     profile['alphaContour'] = contour
     if contour.get('status') == 'Verifiziert (Alpha-Paar)':
         profile['verification'] = 'Alpha-Kontur verifiziert'
-    for region in profile.get('regions') or []:
-        if isinstance(region, dict) and region.get('role') not in ('mask', 'layout'):
-            region['alphaContour'] = measure_box_alpha(black_rgb, white_rgb, bw, bh, region.get('pixelRange'), ox, oy, threshold)
+        for region in profile.get('regions') or []:
+            if region.get('role') not in ('mask', 'layout'):
+                result = measure(region)
+                if result['status'] == 'Verifiziert (Alpha-Paar)':
+                    result['status'] = 'Gesamtbild im Regionsrechteck'
+                region['alphaContour'] = result
     return profile
 
 

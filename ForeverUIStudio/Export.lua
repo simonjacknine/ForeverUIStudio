@@ -43,6 +43,7 @@ end
 function S.profile(scene,canvas,target)
     local view=assert(G.rect(canvas),"Vorschaufläche fehlt")
     local sw,sh,factor=G.screen()
+    local physicalFactor=factor
     local baseFactor=factor
     local fitScale=1
     if target then
@@ -54,12 +55,20 @@ function S.profile(scene,canvas,target)
     local ref,rects=scene:bounds()
     local version,build,_,interface=GetBuildInfo()
     local client={version=version,build=build,interface=interface}
+    if GetLocale then client.locale=GetLocale() end
     if scene.buildStatus then client.buildStatus=scene.buildStatus end
     local missing={status="Nicht verifiziert",reason="Pixelkalibrierung"}
-    local function area(r) return coordinates(r,ref,view,scale,factor) end
     local hasRoot,screenRoot=pcall(G.rect,UIParent)
-    local originPx=(factor and hasRoot and screenRoot)
-        and {x=(view.left-screenRoot.left)*factor,y=(view.top-screenRoot.top)*factor} or missing
+    local absolute=physicalFactor and hasRoot and screenRoot and G.map(view,screenRoot,physicalFactor,physicalFactor)
+    local originPx=absolute and {x=absolute.left,y=absolute.top} or missing
+    local function area(r)
+        local a=coordinates(r,ref,view,scale,factor)
+        if absolute and target then
+            -- Do not scale or round a virtual pixel range back to screen pixels.
+            a.captureRange=G.cover(G.map(r,screenRoot,physicalFactor,physicalFactor))
+        end
+        return a
+    end
     local p={schemaVersion=1,profileId=scene.item.id.."."..scene.variant.id,
         verification="Nicht verifiziert",alphaContour={status="Nicht verifiziert",method="Nativer Screenshot erforderlich"},
         client=client,sources=scene.variant.sources or scene.item.sources,
@@ -76,7 +85,8 @@ function S.profile(scene,canvas,target)
         coordinates="TOPLEFT; x/u rechts, y/v unten; dx=u*widthUI, dy=-v*heightUI; Pixelbereiche halboffen",
         protectionRule="Geometrische Reservierungsflächen für Skycoat, einschließlich transparenter Pixel"}
     if target then
-        p.simulation={mode=target.label,width=target.width,height=target.height}
+        p.simulation={mode=target.label,width=target.width,height=target.height,fitScale=fitScale}
+        p.captureViewport=absolute or missing
         p.previewResolution={left=0,top=0,right=target.width,bottom=target.height,width=target.width,height=target.height}
     end
     for _,key in ipairs(G.order) do
@@ -84,12 +94,20 @@ function S.profile(scene,canvas,target)
         p.anchors[key]={u=uv[1],v=uv[2],dx=uv[1]*p.widthUI,dy=-uv[2]*p.heightUI,
             previewPx=factor and G.point(p.reference.previewPx,key) or missing}
     end
+    local bounds=p.reference.previewPx
+    if bounds.left then
+        p.clipped=bounds.left < -.00001 or bounds.top < -.00001
+            or bounds.right > p.previewResolution.width+.00001 or bounds.bottom > p.previewResolution.height+.00001
+    end
     local nodeIds={}
     for id,node in pairs(scene.nodes) do nodeIds[node]=id end
     for i,part in ipairs(scene.parts) do
         local a=area(rects[i])
         a.id,a.resource,a.role=part.id,part.resource,part.role
+        a.module=part.module
+        a.maskOwner=part.maskOwner
         a.layoutAnchor=part.anchor
+        a.layoutAnchors=part.layoutAnchors
         a.nativeAnchors=part.sourceAnchors
         local nativePoints={}
         local pointScale=part.obj:GetEffectiveScale()/scale

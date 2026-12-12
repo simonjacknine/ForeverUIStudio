@@ -19,6 +19,18 @@ function S.defaultActionModules()
     return result
 end
 
+function S.copyActionModules(flags)
+    local result=S.defaultActionModules()
+    if flags~=nil then
+        assert(type(flags)=="table","Ungültige Aktionsleistenmodule")
+        for key,value in pairs(flags) do
+            assert(result[key]~=nil and type(value)=="boolean","Unbekanntes Aktionsleistenmodul")
+            result[key]=value
+        end
+    end
+    return result
+end
+
 -- Keep one private widget per drawable, independent of how many module combinations are used.
 local function image(s,id,asset,layer,sub,w,h,x,y)
     local obj=s.images[id] or s.root:CreateTexture(nil,layer,nil,sub)
@@ -57,7 +69,8 @@ local function slotData(prefix,index,offset)
     local hotkey=button and button.HotKey
     local text=hotkey and hotkey:IsShown() and hotkey:GetText()
     if issecretvalue and issecretvalue(text) then text=nil end
-    return file,text
+    local gamepad=hotkey and hotkey.GetHeight and hotkey:GetHeight()==16
+    return file,text,slot,gamepad
 end
 
 local rowWidth=12*47-2
@@ -86,6 +99,92 @@ local function iconMask(s,iconId,w,h,atlas)
     mask:SetSize(w,h)
     mask:Show()
     s:place(id,mask,atlas,"mask","CENTER",iconId,"CENTER",0,0,false)
+    s.parts[#s.parts].maskOwner=iconId
+end
+
+local function public(value)
+    assert(not (issecretvalue and issecretvalue(value)), "Geschützter Aktionswert")
+    return value
+end
+
+-- Keep action labels on a private overlay above the cooldown swipe.
+local function actionLabel(s,id,font,text,button,point,x,y,w,h,justify)
+    if not s.textLayer then
+        local layer=CreateFrame("Frame",nil,s.root)
+        layer:SetAllPoints(s.root)
+        s.textLayer=layer
+    end
+    s.textLayer:SetFrameLevel(s.root:GetFrameLevel()+2)
+    s.frontLevel=math.max(s.frontLevel,s.textLayer:GetFrameLevel())
+    local f=s.labels[id] or s.textLayer:CreateFontString(nil,"OVERLAY",font)
+    s.labels[id]=f
+    f:SetText(text)
+    if w then f:SetSize(w,h) end
+    f:SetJustifyH(justify or "RIGHT")
+    f:Show()
+    s.resources[font]={type="font"}
+    s:place(id,f,font,"font",point,button,point,x,y,false)
+end
+
+local function actionState(s,key,slot,x,y)
+    local api=C_ActionBar
+    if not api then return end
+    local icon=s.images[key.."Icon"]
+    local state={slot=slot}
+    s.sample.actions[key]=state
+    if api.IsUsableAction then
+        local usable,lowPower=api.IsUsableAction(slot)
+        state.usable=public(usable)
+        if not usable then
+            if public(lowPower) then icon:SetVertexColor(.5,.5,1)
+            else icon:SetVertexColor(.4,.4,.4) end
+        end
+    end
+    if api.IsCurrentAction then
+        state.active=(public(api.IsCurrentAction(slot)) or
+            (api.IsAutoRepeatAction and public(api.IsAutoRepeatAction(slot)))) and
+            not (api.IsAutoCastPetAction and public(api.IsAutoCastPetAction(slot))) or false
+        if state.active then
+            image(s,key.."Checked","UI-HUD-ActionBar-IconFrame-Mouseover","OVERLAY",1,46,45,x,y)
+            s.images[key.."Checked"]:SetBlendMode("ADD")
+        end
+    end
+    if api.IsEquippedAction and public(api.IsEquippedAction(slot)) then
+        image(s,key.."Equipped","UI-HUD-ActionBar-IconFrame-Border","OVERLAY",0,46,45,x,y)
+        s.images[key.."Equipped"]:SetVertexColor(0,1,0,.5)
+        state.equipped=true
+    end
+    if api.UsesActionText and api.GetActionText and public(api.UsesActionText(slot)) then
+        local name=public(api.GetActionText(slot))
+        if name and name~="" then
+            actionLabel(s,key.."Name","GameFontHighlightSmallOutline",name,key,"BOTTOM",0,2,36,10,"CENTER")
+        end
+    end
+    if api.GetActionDisplayCount then
+        local count=public(api.GetActionDisplayCount(slot))
+        if count and count~="" then
+            actionLabel(s,key.."Count","NumberFontNormal",count,key,"BOTTOMRIGHT",-5,5)
+        end
+    end
+    if not api.GetActionCooldown then return end
+    local info=public(api.GetActionCooldown(slot))
+    if not info or not public(info.isActive) then return end
+    local start,duration,rate=public(info.startTime),public(info.duration),public(info.modRate)
+    assert(G.number(start) and G.number(duration) and duration>0,"Cooldown nicht messbar")
+    local id=key.."Cooldown"
+    local cd=s.images[id] or CreateFrame("Cooldown",nil,s.root,"CooldownFrameTemplate")
+    s.images[id]=cd
+    cd:EnableMouse(false)
+    cd:SetDrawBling(false)
+    cd:SetDrawEdge(false)
+    cd:SetSwipeColor(0,0,0,.64)
+    cd:SetSize(39,39)
+    cd:SetCooldown(start,duration,rate or 1)
+    cd:Show()
+    s.resources.CooldownFrameTemplate={type="template",name="CooldownFrameTemplate"}
+    s:place(id,cd,"CooldownFrameTemplate","cooldown","CENTER",key.."Icon","CENTER",0,0,true)
+    state.cooldown={duration=duration,startTime=start,modRate=rate}
+    s.sample.dynamic=true
 end
 
 local function row(s,id,prefix,offset,start,y)
@@ -96,23 +195,25 @@ local function row(s,id,prefix,offset,start,y)
         local x=start+(i-1)*47
         local bg=main and "UI-HUD-ActionBar-IconFrame-Slot" or "UI-HUD-ActionBar-IconFrame-Background"
         image(s,key,bg,"BACKGROUND",0,45,45,x,y)
-        local ok,file,text=pcall(slotData,prefix,i,offset)
+        local ok,file,text,slot,gamepad=pcall(slotData,prefix,i,offset)
         if ok and G.number(file) and file>0 then
             image(s,key.."Icon",file,"ARTWORK",0,45,45,x,y)
             iconMask(s,key.."Icon",64,64)
+            s.images[key.."Icon"]:SetVertexColor(1,1,1)
+            ok=pcall(actionState,s,key,slot,x,y)
+        end
+        if not ok or (issecretvalue and issecretvalue(file)) then
+            s.partial=true
+            s.sample.omissions=s.sample.omissions or {}
+            table.insert(s.sample.omissions,{region=key,status="Nicht verfügbar",reason="Aktionswerte nicht lesbar"})
         end
         local art=main and "UI-HUD-ActionBar-IconFrame" or "UI-HUD-ActionBar-IconFrame-AddRow"
         image(s,key.."Rim",art,"OVERLAY",0,main and 46 or 51,main and 45 or 51,x,main and y or y-6)
         if main and i>1 then divider(s,key.."Divider",x,y) end
-        if ok and type(text)=="string" and text~="" then
-            local f=s.labels[key] or s.root:CreateFontString(nil,"OVERLAY","NumberFontNormalSmallGray")
-            s.labels[key]=f
-            f:SetText(text)
-            f:SetSize(37,10)
-            f:SetJustifyH("RIGHT")
-            f:Show()
-            s.resources.NumberFontNormalSmallGray={type="font"}
-            s:place(key.."Key",f,"NumberFontNormalSmallGray","font","TOPRIGHT",key,"TOPRIGHT",-4,-5,false)
+        if type(text)=="string" and text~="" then
+            s.sample.hotkeys[key]=text
+            actionLabel(s,key.."Key","NumberFontNormalSmallGray",text,key,"TOPRIGHT",
+                gamepad and 0 or -4,gamepad and 0 or -5,gamepad and 45 or 37,gamepad and 16 or 10)
         end
     end
 end
@@ -221,6 +322,13 @@ end
 local function xpStrip(s,width,y)
     local value=UnitXP and UnitXP("player")
     local max=UnitXPMax and UnitXPMax("player")
+    if (GameRulesUtil and GameRulesUtil.CanShowExperienceBar and not GameRulesUtil.CanShowExperienceBar())
+        or (G.number(max) and max<=0) then
+        s.sample.xpSource="Ausgeblendet"
+        s.sample.xpHiddenReason="XP-Leiste inaktiv oder Maximalstufe erreicht"
+        s.sample.modules.xp=false
+        return false
+    end
     local fraction=.8
     if G.number(value) and G.number(max) and max>0 then
         fraction=math.max(0,math.min(1,value/max))
@@ -239,6 +347,15 @@ local function xpStrip(s,width,y)
     for i=1,19 do
         image(s,"xpDivider"..i,"ui-hud-experiencebar-divider","OVERLAY",2,3,10,width*i/20,y+3.5)
     end
+    function s:onScale()
+        for i=1,19 do
+            local d=self.nodes["xpDivider"..i]
+            d:ClearAllPoints()
+            PixelUtil.SetPoint(d,"LEFT",self.nodes.xpFrame,"LEFT",width*i/20,0)
+        end
+    end
+    s:onScale()
+    return true
 end
 
 local function nativeEndCap(side,button)
@@ -274,7 +391,8 @@ function S.buildActionBar(s)
     s.native="MainActionBar"
     s.parts,s.nodes,s.resources={}, {native=s.root}, {}
     s.partial,s.frontLevel=false,s.root:GetFrameLevel()
-    s.sample={mode="Modulare ActionBar",modules={}}
+    s.sample={mode="Modulare ActionBar",modules={},actions={},hotkeys={}}
+    s.onScale=nil
     for _,module in ipairs(S.actionModules) do s.sample.modules[module.id]=m[module.id] end
     s.root:SetSize(1,1)
     local right=0
@@ -300,12 +418,18 @@ function S.buildActionBar(s)
         -- The full keyboard dock has a fixed XP container in Camelot. Compact custom
         -- combinations retain the studio's reflow when a lower module is removed.
         local xpWidth=m.main and m.micro and m.keyring and m.bags and 1192 or width
-        xpStrip(s,xpWidth,stackY)
-        stackY=stackY+17+4
+        if xpStrip(s,xpWidth,stackY) then stackY=stackY+17+4 end
     end
     if m.left then gryphon(s,true,right) end
     if m.right then gryphon(s,false,right) end
     if m.bar2 then row(s,"bar2","MultiBarBottomLeftButton",60,22,stackY) end
     if m.bar3 then row(s,"bar3","MultiBarBottomRightButton",48,606,stackY) end
+    for _,part in ipairs(s.parts) do
+        local id=part.id
+        if id=="leftGryphon" then part.module="left"
+        elseif id=="rightGryphon" then part.module="right"
+        elseif id:match("^bag") or id:match("^backpack") then part.module=m.bags and "bags" or "keyring"
+        else part.module=id:match("^bar[23]") or id:match("^(%l+)") end
+    end
     s.root:SetSize(math.max(1,width),math.max(1,stackY+((m.bar2 or m.bar3) and 45 or 0)))
 end

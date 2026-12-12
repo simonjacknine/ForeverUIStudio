@@ -110,8 +110,8 @@ def run_step(cmd: list[str], label: str) -> None:
 
 def check_examples_json() -> None:
     data = json.loads(EXAMPLES_PATH.read_text(encoding="utf-8"))
-    if not isinstance(data, list) or len(data) != 22:
-        raise SystemExit(f"examples/profiles.json muss 22 Profile enthalten, gefunden: {len(data) if isinstance(data, list) else type(data)}")
+    if not isinstance(data, list) or len(data) != 58:
+        raise SystemExit(f"examples/profiles.json muss 58 Profile enthalten, gefunden: {len(data) if isinstance(data, list) else type(data)}")
     for item in data:
         if "profileId" not in item or "previewOriginPx" not in item:
             raise SystemExit(f"Unvollständiges Profil in examples/profiles.json: {item.get('profileId')}")
@@ -137,6 +137,7 @@ def main() -> int:
     if args.examples:
         run_cmd.append("--examples")
     run_step(run_cmd, "Lua-Integrationstests")
+    run_step([lua, "tests/workspace.lua"], "Arbeitsfläche 1.0")
     check_examples_json()
 
     if not args.skip_python:
