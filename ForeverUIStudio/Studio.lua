@@ -1,11 +1,12 @@
 local _, S = ...
 local L = S.L
 local G=S.geometry
+local I,W=S.inspection,S.workspace
 local verifiedBuilds={["71139"]=true,["71346"]=true}
 local defaultState={mode="inspect",item=1,variant=1,region=0,anchor=1,scale=1,measure=true,compare=false,hex="30343A",customFrame=""}
 local state={mode="inspect",item=1,variant=1,region=0,anchor=1,scale=1,measure=true,compare=false,hex="30343A",customFrame=""}
 local customSpec=nil -- {item=..., variant=...} when inspecting an arbitrary native frame
-local window,canvas,controls,overlay,scene,profile,message,exportPanel,pickerOverlay
+local window,viewport,canvas,controls,overlay,scene,profile,message,exportPanel,pickerOverlay
 local designStage,designUI,designDrag,designStatus
 local inspectDrag
 local inspectPanel,designPanel,sideScroll,inspectModeBtn,designModeBtn
@@ -28,6 +29,12 @@ local function saveSlot(i)
     if slot and not customSpec then
         slot.variant,slot.scale=state.variant,state.scale
         if scene then slot.x,slot.y=scene.offsetX or 0,scene.offsetY or 0 end
+    end
+end
+local function markSlot(slot)
+    if slot and slot.mark then
+        local key=slot.hidden and "muted" or I.sceneStatus(slot.scene)
+        slot.mark:SetColorTexture(unpack(I.colors[key]))
     end
 end
 local pending,capture=false,0
@@ -238,6 +245,20 @@ local function hitTestRegions(rx,ry)
     return hits
 end
 
+ui.button,ui.at,ui.color,ui.label,ui.edit,ui.later=button,at,color,label,edit,later
+function ui.hoverNode(tree,node)
+    if tree and profile and node and overlay:IsShown() and state.mode=="inspect" then
+        overlay:drawAnchors(profile,tree,node)
+    end
+end
+function ui.interactive()
+    return ready() and window:IsShown() and not guiHidden and not state.capturing
+        and not (ui.diff and ui.diff:IsShown())
+end
+function ui.canPreview()
+    return ui.interactive() and state.mode=="inspect" and not exportPanel:IsShown() and not ui.request
+end
+
 local function cursorRootPos()
     if not GetCursorPosition then return nil,nil end
     local cx,cy=GetCursorPosition()
@@ -285,29 +306,57 @@ local function choose(i,prepared,notice)
     selectCard(false,prepared,notice)
 end
 
+local function recycleCapture(copy)
+    copy.root:Hide()
+    copy.item,copy.variant,copy.activeSlot=nil,nil,nil
+    copy.hierarchy,copy.stale=nil,nil
+    spareScenes[#spareScenes+1]=copy
+end
+
 -- Stage real copies privately so a missing panel or a disappearing region
 -- cannot replace the selection, its measurements or its entry in Recent.
-local function activate(i,resample)
+local function activate(i,resample,custom)
+    ui.preview:cancel()
     ui.request=nil
-    local item=S.items[i]
-    if not item.catalog then choose(i) return end
+    local item=custom and custom.item or S.items[i]
+    if not custom and not item.catalog then choose(i) return end
     if not ready() then return end
     local v=item.variants[1]
     local candidate=table.remove(spareScenes) or S.newScene(canvas,item,v)
     local slot=active[i]
     candidate.item,candidate.variant,candidate.activeSlot=item,v,nil
+    candidate.inspect,candidate.noLoad=true,false
     -- Let the client position and stream the copy without drawing it.
     candidate.root:SetAlpha(0)
     candidate.root:Show()
-    candidate.root:SetScale(slot and slot.scale or 1)
+    candidate.root:SetScale(custom and state.scale or slot and slot.scale or 1)
     candidate.offsetX,candidate.offsetY=0,0
     ui.request=candidate
-    local function release()
-        candidate.root:Hide()
-        spareScenes[#spareScenes+1]=candidate
-    end
     local function finish(ok,err)
         ui.request=nil
+        if custom then
+            if not ok then
+                recycleCapture(candidate)
+                if customInput:GetText()==item.native then customInput:SetTextColor(1,.4,.35) end
+                local notice=item.native.." · "..(S.restrictedCapture(err) and L("Protected") or L("No readable content"))
+                if scene and customSpec==custom then
+                    selectCard(false,scene,L("%s · Showing the last successful preview."):format(item.native))
+                else
+                    statusNotice=notice
+                    readout:SetText(notice)
+                    readout:Show()
+                end
+                return
+            end
+            saveSlot(state.item)
+            customSpec=custom
+            state.customFrame=item.native
+            customInput:SetText(item.native)
+            customInput:SetTextColor(1,1,1)
+            candidate.root:SetAlpha(1)
+            selectCard(false,candidate)
+            return
+        end
         local function accept(copy,notice)
             if resample then selectCard(false,copy,notice)
             else choose(i,copy,notice) end
@@ -318,7 +367,7 @@ local function activate(i,resample)
             accept(candidate)
             return
         end
-        release()
+        recycleCapture(candidate)
         ui.failedRow=item
         if not item.captureFailed then
             -- The tree was readable but the copied bounds or resources failed.
@@ -352,7 +401,7 @@ local function activate(i,resample)
     end
     local function check(attempt)
         if ui.request~=candidate or not window:IsShown() or state.mode~="inspect" or not ready() then
-            release()
+            recycleCapture(candidate)
             return
         end
         local ok,err=pcall(function()
@@ -360,7 +409,7 @@ local function activate(i,resample)
             candidate:bounds()
             return unloadedResource(candidate)
         end)
-        if not ok and attempt==0 and not S.restrictedCapture(err) and S.catalogAction(item)~="load" then
+        if not ok and not custom and attempt==0 and not S.restrictedCapture(err) and S.catalogAction(item)~="load" then
             -- Let a freshly loaded Blizzard panel finish its layout once.
             C_Timer.After(0,function() check(1) end)
         elseif ok and err and attempt<12 then
@@ -381,13 +430,15 @@ local function removeItem(i)
     if item.catalog then
         local key=item.id..".native"
         if cache[key] then
-            cache[key].root:Hide()
-            spareScenes[#spareScenes+1]=cache[key]
+            recycleCapture(cache[key])
             cache[key]=nil
         end
     end
     active[i]=nil
     if state.item==i and not customSpec then
+        scene,profile=nil,nil
+        overlay:Hide()
+        exportPanel:Hide()
         state.item=nil
         local other=next(active)
         if other then activate(other) else selectCard() end
@@ -398,12 +449,13 @@ local function removeItem(i)
 end
 
 local function stopCanvasDrag()
+    ui.motion=nil
     if designDrag and designStage then designStage:checkpoint() end
     designDrag,inspectDrag=nil,nil
 end
 
 local function updateHover(rx,ry)
-    if guiHidden or state.capturing or not ready() then return end
+    if ui.motion or not ui.interactive() then return end
     if state.mode=="design" then
         if designDrag and designStage then
             local cx,cy=rx,ry
@@ -539,7 +591,11 @@ local function unavailable(err)
     if scene then scene.root:Hide() end
     local key=currentKey()
     if key then availability[key]=L("Unavailable") end
-    if not customSpec and active[state.item] then active[state.item].scene=nil end
+    if not customSpec and active[state.item] then
+        local slot=active[state.item]
+        slot.scene=nil
+        if slot.mark then slot.mark:SetColorTexture(unpack(I.colors.blocked)) end
+    end
     list()
     scene,profile=nil,nil
     if ui.details then ui.details() end
@@ -553,7 +609,7 @@ local function unavailable(err)
     readout:SetText(L("No measurable reference"))
 end
 
-refresh=function()
+refresh=function(measured)
     if not scene or not ready() then return end
     if scene.activeSlot and scene.activeSlot.hidden then
         overlay:Hide()
@@ -565,6 +621,7 @@ refresh=function()
     -- Some client textures stream in after creation. Check only this card, on a bounded timer.
     local current=scene
     local ok,result=pcall(function()
+        if measured then return measured end
         local loading=unloadedResource(current)
         if loading then return loading end
         scene:center()
@@ -590,6 +647,7 @@ refresh=function()
     local compareSummary=nil
     if state.compare and S.compare then
         local cmp=S.compare(scene,profile,canvas,state.simulation)
+        if cmp and cmp.matched then cmp.tolerancePx=ui.options.tolerance end
         profile.comparison=cmp
         if cmp then
             compareRange=cmp.overlayPixelRange
@@ -637,7 +695,8 @@ refresh=function()
         end
     end
     local tail=L("Frame/texture bounds · Alpha contour unverified")
-    if statusNotice then tail=statusNotice.."   ·   "..tail end
+    if scene.stale then tail=L("%s · Showing the last successful preview."):format(scene.item.native)
+    elseif statusNotice then tail=statusNotice.."   ·   "..tail end
     if profile.clipped then tail=L("Clipped · Fit to view   ·   ")..tail end
     readout:SetText(notes.."\n"..tail)
     scaleLabel:SetText(L("Preview %d %%   ·   UI scale %.3f"):format(math.floor(state.scale*100+.5),profile.globalUIScale))
@@ -646,7 +705,7 @@ refresh=function()
     controls:SetFrameLevel(overlayLevel+10)
     exportPanel:SetFrameLevel(overlayLevel+30)
     overlay:SetShown(state.measure and controls:IsShown() and b.left~=nil)
-    readout:SetShown(state.measure or statusNotice~=nil or profile.clipped==true)
+    readout:SetShown(state.measure or scene.stale or statusNotice~=nil or profile.clipped==true)
     if overlay:IsShown() then
         overlay:draw(profile,area,key,compareRange)
         if hoverRegionIndex and profile.regions[hoverRegionIndex] then
@@ -662,8 +721,28 @@ refresh=function()
 end
 
 selectCard=function(forceRetry,prepared,notice)
+    ui.preview:cancel()
     ui.request=nil
     local item,v=activeItemVariant()
+    -- Combat suspends the view, but a temporary panel may be gone by the
+    -- next capture. Keep the last successful copy for the retry.
+    if InCombatLockdown() then
+        showActive(false)
+        if scene then scene.root:Hide() end
+        profile=nil
+        overlay:Hide()
+        exportPanel:Hide()
+        message:SetText(L("Paused in combat"))
+        message:Show()
+        readout:SetText(L("Paused in combat"))
+        if ui.details then ui.details() end
+        list()
+        return
+    end
+    if customSpec and not prepared and ready() then
+        activate(nil,true,customSpec)
+        return
+    end
     if item and item.catalog and not prepared and ready() then
         activate(state.item,true)
         return
@@ -671,7 +750,9 @@ selectCard=function(forceRetry,prepared,notice)
     stopCanvasDrag()
     if state.capturing then restore() end
     exportPanel:Hide()
-    if scene and (not scene.activeSlot or scene.activeSlot==active[state.item]) then scene.root:Hide() end
+    if scene and scene.item and scene.item.id=="custom" and scene~=prepared then
+        recycleCapture(scene)
+    elseif scene and (not scene.activeSlot or scene.activeSlot==active[state.item]) then scene.root:Hide() end
     scene,profile=nil,nil
     hoverRegionIndex=nil
     lastClickHit={x=nil,y=nil,index=0}
@@ -704,7 +785,6 @@ selectCard=function(forceRetry,prepared,notice)
         return
     end
     local buildStatus=not verifiedBuilds[tostring(build)] and ("Unbestätigter Build ("..tostring(build)..")") or nil
-    if InCombatLockdown() then unavailable(L("Paused in combat")) return end
     if failures[key] then unavailable(failures[key]) return end
     for _,template in ipairs(item.templates) do
         if not C_XMLUtil.GetTemplateInfo(template) then
@@ -712,18 +792,16 @@ selectCard=function(forceRetry,prepared,notice)
             return
         end
     end
-    scene=cache[key]
+    scene=not customSpec and cache[key] or nil
     local resample=v.id=="native" or v.isNative or v.id=="modular"
     if prepared then
-        if scene and scene~=prepared then
-            scene.root:Hide()
-            spareScenes[#spareScenes+1]=scene
-        end
+        if scene and scene~=prepared then recycleCapture(scene) end
         scene=prepared
-        cache[key]=scene
+        if not customSpec then cache[key]=scene end
     elseif not scene or resample then
         scene=scene or S.newScene(canvas,item,v)
         scene.item,scene.variant=item,v
+        scene.inspect=true
         scene.modules=slot and slot.modules or nil
         if resample then cache[key]=scene end
         scene.root:Show()
@@ -742,6 +820,7 @@ selectCard=function(forceRetry,prepared,notice)
     if slot then
         if slot.scene and slot.scene~=scene then slot.scene.root:Hide() end
         slot.scene=scene
+        markSlot(slot)
         scene.offsetX,scene.offsetY=slot.x,slot.y
     end
     scene.activeSlot=slot
@@ -756,15 +835,120 @@ selectCard=function(forceRetry,prepared,notice)
     later()
 end
 
+-- Refresh into a spare copy. Only replace a valid measurement once the next
+-- one is complete. Modular action bars have their own widget pool.
+local function resampleLive(old)
+    if not old or not old.root:IsVisible() then return end
+    local v,item=old.variant,old.item
+    local modular=v.id=="modular"
+    if not v.isNative and not modular then return end
+    local copy
+    if modular then copy=ui.spareBar else copy=table.remove(spareScenes) end
+    copy=copy or S.newScene(canvas,item,v)
+    copy.item,copy.variant,copy.modules=item,v,old.modules
+    copy.inspect,copy.noLoad=true,true
+    copy.offsetX,copy.offsetY=old.offsetX,old.offsetY
+    copy.buildStatus,copy.stale=old.buildStatus,nil
+    copy.root:SetScale(old.root:GetScale())
+    copy.root:SetAlpha(0)
+    copy.root:Show()
+    local ok,result=pcall(function()
+        (v.capture or item.build)(copy,v)
+        if unloadedResource(copy) then return end
+        copy:center()
+        return old~=scene or S.profile(copy,canvas,state.simulation)
+    end)
+    local function release(unused)
+        if modular then unused.root:Hide() ui.spareBar=unused
+        else recycleCapture(unused) end
+    end
+    if not ok or not result then
+        release(copy)
+        if not old.stale then
+            old.stale=true
+            markSlot(old.activeSlot)
+            if old==scene then refresh() end
+        end
+        return
+    end
+    copy.activeSlot=old.activeSlot
+    copy.root:SetAlpha(1)
+    if old.activeSlot then
+        old.activeSlot.scene=copy
+        markSlot(old.activeSlot)
+        cache[item.id.."."..v.id]=copy
+    end
+    if old==scene then
+        local selected=old.parts[state.region]
+        scene=copy
+        state.region=0
+        if selected then
+            for i,part in ipairs(scene.parts) do
+                if part.id==selected.id then state.region=i break end
+            end
+        end
+        hoverRegionIndex=nil
+        if statusNotice==L("%s · Showing the last successful preview."):format(item.label)
+            or statusNotice==L("%s · Showing the last successful preview."):format(item.native) then statusNotice=nil end
+    end
+    release(old)
+    if scene==copy then refresh(result) end
+    if item.catalog then
+        for _,entry in ipairs(entries) do
+            if S.items[entry.item]==item then
+                local action,status,key=I.status(item)
+                if ui.availability and key~=ui.availability then list() break end
+                entry.action=action
+                entry:SetEnabled(action~="blocked")
+                entry:SetAlpha(action=="blocked" and .55 or 1)
+                entry.stripe:SetColorTexture(unpack(I.colors[key]))
+                entry:SetText((scene==copy and "› " or "[x] ")..item.label.."  ·  "..status)
+            end
+        end
+    end
+end
+
+local function onUpdate(_,elapsed)
+    if ui.motion then
+        if ui.interactive() then ui.motion() else ui.motion=nil end
+        return
+    end
+    ui.elapsed=(ui.elapsed or 0)+elapsed
+    if ui.elapsed<1 then return end
+    ui.elapsed=0
+    if not ui.options.live or not ui.canPreview() or inspectDrag or ui.preview:IsShown()
+        or (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()) then return end
+    if scene and state.compare and not scene.variant.isNative and scene.variant.id~="modular" then
+        -- The example stays fixed, but its Blizzard comparison can change.
+        refresh()
+    else
+        resampleLive(scene)
+    end
+    -- Bound work when many live windows are pinned. Refresh at most one
+    -- additional visible source per tick, rotating through them by item ID.
+    local first,nextIndex
+    for i,slot in pairs(active) do
+        local other=slot.scene
+        if other and other~=scene and other.root:IsVisible() and (other.variant.isNative or other.variant.id=="modular") then
+            first=math.min(first or i,i)
+            if i>(ui.lastLive or 0) then nextIndex=math.min(nextIndex or i,i) end
+        end
+    end
+    ui.lastLive=nextIndex or first
+    if ui.lastLive then resampleLive(active[ui.lastLive].scene) end
+end
+
 local function inspectFrame(frameName,frameObj)
     local trimmed=type(frameName)=="string" and frameName:match("^%s*(.-)%s*$") or ""
     if trimmed=="" and not frameObj then return end
+    if not window then S.open("inspect") end
+    if not window:IsShown() then window:Show() end
+    if state.capturing or guiHidden then restore() end
+    if state.mode~="inspect" then setMode("inspect") end
+    if not ready() then return end
     local item,v=S.customItem(trimmed~="" and trimmed or nil,frameObj)
-    customSpec={item=item,variant=v}
-    state.customFrame=trimmed~="" and trimmed or item.native
-    if customInput then customInput:SetText(state.customFrame) end
-    if not window then S.open("inspect") return end
-    if not window:IsShown() then window:Show() elseif state.mode~="inspect" then setMode("inspect") else selectCard(true) end
+    customInput:SetText(item.native)
+    activate(nil,false,{item=item,variant=v})
 end
 
 restore=function()
@@ -799,6 +983,7 @@ end
 
 local function captureScene()
     if not ready() then return end
+    ui.preview:cancel()
     if state.mode=="inspect" then
         if scene then refresh() end
         if not profile then return end
@@ -826,10 +1011,16 @@ end
 
 local function captureAlphaPair()
     if not ready() then return end
+    ui.preview:cancel()
     if scene then refresh() end
     if not profile then return end
     if profile.sample and profile.sample.dynamic then
         statusNotice=L("Alpha pair unavailable · Wait for cooldowns to finish, then measure again")
+        refresh()
+        return
+    end
+    if profile.camera then
+        statusNotice=L("Reset the view before capturing an alpha pair.")
         refresh()
         return
     end
@@ -885,8 +1076,8 @@ local function pickFrameUnderCursor()
         pickerOverlay:SetSize(440,56)
         pickerOverlay:EnableMouse(true)
         color(pickerOverlay,.07,.09,.13,.96)
-        local title=at(label(pickerOverlay,L("Hover over a target · F8 to select · Esc to cancel"),"GameFontNormalSmall"),12,8)
-        title:SetWidth(416)
+        pickerOverlay.title=at(label(pickerOverlay,"","GameFontNormalSmall"),12,8)
+        pickerOverlay.title:SetWidth(416)
         pickerOverlay.info=at(label(pickerOverlay,L("Under cursor: –"),"GameFontHighlightSmall"),12,28)
         pickerOverlay.info:SetWidth(206)
         button(pickerOverlay,L("Select"),102,232,24,function() pickerOverlay.choose("LeftButton") end)
@@ -937,7 +1128,7 @@ local function pickFrameUnderCursor()
         end
         pickerOverlay:SetScript("OnMouseDown",function(_,btn) pickerOverlay.choose(btn) end)
         keyboard(pickerOverlay,function(key)
-            if key=="ESCAPE" or key=="F8" then
+            if key=="ESCAPE" or W.chord(key)==ui.options.bindings.toggle then
                 pickerOverlay.choose(key=="ESCAPE" and "RightButton" or "LeftButton")
                 return true
             end
@@ -948,6 +1139,7 @@ local function pickFrameUnderCursor()
         end)
     end
     window:Hide()
+    pickerOverlay.title:SetText((L("Hover over a target · F8 to select · Esc to cancel"):gsub("F8",function() return ui.options.bindings.toggle end)))
     pickerOverlay.target=nil
     pickerOverlay:Show()
 end
@@ -974,8 +1166,6 @@ local function toggle(msg)
     end
     local target=raw:match("^[Ii][Nn][Ss][Pp][Ee][Cc][Tt]%s+(.+)$")
     if target and target~="" then
-        state.mode="inspect"
-        if setMode and window then setMode("inspect") end
         inspectFrame(target,nil)
         return
     end
@@ -1084,9 +1274,30 @@ local function openOriginal(i)
     returnPanel:Show()
 end
 
-list=function()
+local function rowStatus(index)
+    local item=S.items[index]
+    local live=active[index] and active[index].scene
+    if live and live.partial and not item.catalog then return "preview",L("Incomplete"),"partial" end
+    return I.status(item,ui.failedRow==item,availability[currentKey(index)])
+end
+list=function(filtered)
     if not search or not pageLabel then return end
-    local matches=S.searchItems(search:GetText(),ui.filter)
+    if not filtered then ui.preview:cancel() end
+    local matches=filtered or S.searchItems(search:GetText(),ui.filter)
+    ui.scan=nil
+    if not filtered and ui.availability and ready() then
+        local job={}
+        ui.scan=job
+        for _,entry in ipairs(entries) do entry:Hide() entry.item=nil end
+        pageLabel:SetText(L("Checking availability…"))
+        I.scan(matches,ui.availability,function(index)
+            local _,_,key=rowStatus(index)
+            return key
+        end,function()
+            return ui.scan==job and window:IsShown() and state.mode=="inspect" and ready()
+        end,function(result) list(result) end)
+        return
+    end
     local item=not customSpec and S.items[state.item]
     ui.favorite:SetText(item and S.favorite(item) and L("[x] Favorite") or L("Favorite"))
     local pages=math.max(1,math.ceil(#matches/pageSize))
@@ -1098,23 +1309,20 @@ list=function()
         b:SetShown(i~=nil)
         if i then
             local item=S.items[i]
-            local action,status="preview",availability[currentKey(i)] or L("Unverified")
-            if item.catalog then action,status=S.catalogAction(item,ui.failedRow==item) end
+            local action,status,key=rowStatus(i)
             b.action=action
             b:SetEnabled(action~="blocked")
             b:SetAlpha(action=="blocked" and .55 or 1)
-            if b.stripe then
-                local chosen=not customSpec and i==state.item
-                b.stripe:SetShown(chosen or active[i]~=nil)
-                if availability[currentKey(i)] then b.stripe:SetColorTexture(1,.39,.2)
-                elseif chosen then b.stripe:SetColorTexture(.13,.87,.74)
-                else b.stripe:SetColorTexture(.97,.72,.24) end
-            end
+            b.stripe:SetColorTexture(unpack(I.colors[key]))
             local marker=not customSpec and i==state.item and "› " or (active[i] and "[x] " or "")
             -- Keep the action visible even if a long frame path is truncated.
             if action=="preview" then b:SetText(marker..item.label.."  ·  "..status)
             else b:SetText(marker..status.."  ·  "..item.label) end
         end
+    end
+    if ui.showResult then
+        ui.showResult=nil
+        ui.preview:queue(entries[1])
     end
 end
 
@@ -1221,9 +1429,13 @@ end
 local function runDesign(action)
     if not ready() then return end
     stopCanvasDrag()
+    local oldName=designStage.name
     local ok,result=pcall(action)
     designStatus=ok and result or (L("Error · ")..tostring(result))
-    if ok then designUI.nameBox:SetText(designStage.name) end
+    -- Editing a layer must not discard a layout name typed without Enter.
+    if ok and designStage.name~=oldName and designUI.nameBox:GetText()==oldName then
+        designUI.nameBox:SetText(designStage.name)
+    end
     refreshDesign()
 end
 
@@ -1236,18 +1448,14 @@ ui.history=function(forward)
 end
 
 local function buildDesignPanel(parentScroll,colW)
-    local dp=CreateFrame("Frame",nil,parentScroll)
-    dp:SetWidth(colW)
-    dp:Hide()
+    local root=CreateFrame("Frame",nil,parentScroll)
+    root:SetWidth(colW)
+    root:Hide()
     designUI={}
-    local dy=0
+    local group=W.groups(ui,parentScroll,root,colW,"design")
+    local dp,dy
     local function dSection(heading)
-        if dy>0 then
-            divider(dp,0,dy,colW)
-            dy=dy+8
-        end
-        at(label(dp,heading,"GameFontNormalSmall"),0,dy)
-        dy=dy+18
+        dp,dy=group(heading,dy)
     end
 
     -- Design Section 1: Bausteine (Elemente & Sub-Elemente)
@@ -1571,6 +1779,7 @@ local function buildDesignPanel(parentScroll,colW)
             local draft=S.storage.db().draft
             if not draft then return L("No draft available") end
             designStage:importJSON(draft)
+            designUI.nameBox:SetText(designStage.name)
             return L("Draft restored")
         end)
     end)
@@ -1612,7 +1821,7 @@ local function buildDesignPanel(parentScroll,colW)
                     if rec and rec.json then
                         local ok,res=pcall(function() return designStage:importJSON(rec.json) end)
                         designStatus=ok and (L("Layout loaded: %s · Layers: %d"):format(dName,res)) or (L("Error: ")..tostring(res))
-                        designUI.nameBox:SetText(designStage.name)
+                        if ok then designUI.nameBox:SetText(designStage.name) end
                         refreshDesign()
                     end
                 end)
@@ -1685,8 +1894,8 @@ local function buildDesignPanel(parentScroll,colW)
         end)
     end)
     dy=dy+32
-    dp:SetHeight(dy)
-    return dp
+    group(nil,dy)
+    return root
 end
 
 local function buildInspectSources(panel,colW,y)
@@ -1710,6 +1919,26 @@ local function buildInspectSources(panel,colW,y)
         later()
     end)
     y=y+28
+    ui.availabilityButton=button(panel,I.filters[1].label,colW,0,y,function(owner)
+        MenuUtil.CreateContextMenu(owner,function(_,menu)
+            for _,filter in ipairs(I.filters) do
+                local value=filter
+                addMenuChoice(menu,value.label,function() return ui.availability==value.key end,function()
+                    ui.request,ui.failedRow=nil,nil
+                    ui.availability=value.key
+                    page=1
+                    owner:SetText(value.label)
+                    ui.preview:cancel()
+                    list()
+                end)
+            end
+        end)
+    end)
+    y=y+28
+    local legend=at(label(panel,I.badge("ready").."  ·  "..I.badge("partial").."  ·  "..I.badge("blocked"),"GameFontHighlightSmall"),0,y+1)
+    legend:SetWidth(colW)
+    legend:SetWordWrap(false)
+    y=y+18
     local listWrap=CreateFrame("Frame",nil,panel)
     at(listWrap,0,y)
     listWrap:SetSize(colW,26+pageSize*24+27)
@@ -1717,8 +1946,16 @@ local function buildInspectSources(panel,colW,y)
     search=edit(listWrap,colW-48,48,0)
     search:SetScript("OnTextChanged",function()
         ui.request,ui.failedRow=nil,nil
+        ui.preview:cancel()
+        ui.showResult=search:GetText()~=""
         page=1
         list()
+    end)
+    search:SetScript("OnEditFocusLost",function() ui.preview:cancel() end)
+    search:SetScript("OnEnterPressed",function(o)
+        o:ClearFocus()
+        local row=entries[1]
+        if row.item and row.action=="preview" and ready() then activate(row.item) end
     end)
     for line=1,pageSize do
         entries[line]=button(listWrap,"",colW,0,26+(line-1)*24,function(owner)
@@ -1729,6 +1966,8 @@ local function buildInspectSources(panel,colW,y)
         stripe:SetSize(3,22)
         stripe:SetPoint("LEFT",entries[line],"LEFT",0,0)
         entries[line].stripe=stripe
+        entries[line]:SetScript("OnEnter",function(row) ui.preview:queue(row) end)
+        entries[line]:SetScript("OnLeave",function() ui.preview:cancel() end)
     end
     button(listWrap,"‹",30,0,26+pageSize*24,function() ui.request=nil page=page-1 list() end)
     button(listWrap,"›",30,colW-30,26+pageSize*24,function() ui.request=nil page=page+1 list() end)
@@ -1792,6 +2031,9 @@ local function buildInspectSources(panel,colW,y)
                 row:SetSize(colW-26,26)
                 at(row,0,(line-1)*26)
                 row.select=button(row,"",colW-140,0,0,function() activate(row.item) end)
+                row.mark=row.select:CreateTexture(nil,"OVERLAY")
+                row.mark:SetSize(3,20)
+                row.mark:SetPoint("LEFT")
                 row.eye=button(row,"",38,104,0,function()
                     local slot=active[row.item]
                     slot.hidden=not slot.hidden
@@ -1811,6 +2053,8 @@ local function buildInspectSources(panel,colW,y)
                 rows[line]=row
             end
             row.item=i
+            active[i].mark=row.mark
+            markSlot(active[i])
             row.eye:SetText(active[i].hidden and L("Show") or L("Hide"))
             row.lock:SetText(active[i].locked and L("Unlock") or L("Lock"))
             row.select:SetText((not customSpec and i==state.item and "› " or "")..S.items[i].label)
@@ -1829,6 +2073,7 @@ local function buildInspectSources(panel,colW,y)
     y=y+15
     customInput=edit(panel,colW-64,0,y)
     customInput:SetText(state.customFrame or "")
+    customInput:SetScript("OnTextChanged",function(o) o:SetTextColor(1,1,1) end)
     customInput:SetScript("OnEnterPressed",function(o) o:ClearFocus() inspectFrame(o:GetText(),nil) end)
     button(panel,L("Load"),58,colW-58,y-1,function() inspectFrame(customInput:GetText(),nil) end)
     y=y+28
@@ -1890,22 +2135,30 @@ local function buildDisplayOptions(panel,colW,y)
 end
 
 local function buildInspectPanel(parentScroll,colW)
-    local panel=CreateFrame("Frame",nil,parentScroll)
-    panel:SetWidth(colW)
-    parentScroll:SetScrollChild(panel)
-    local y=0
+    local root=CreateFrame("Frame",nil,parentScroll)
+    root:SetWidth(colW)
+    parentScroll:SetScrollChild(root)
+    local group=W.groups(ui,parentScroll,root,colW,"inspect")
+    local panel,y
     local function section(heading)
-        if y>0 then
-            divider(panel,0,y,colW)
-            y=y+8
-        end
-        at(label(panel,heading,"GameFontNormalSmall"),0,y)
-        y=y+18
+        panel,y=group(heading,y)
     end
 
     -- Section 1: Quelle & Element
     section(L("1 · Source and element"))
     y=buildInspectSources(panel,colW,y)
+    local function liveText() return (ui.options.live and "[x] " or "")..L("Live updates") end
+    button(panel,liveText(),118,0,y,function(owner)
+        ui.options.live=not ui.options.live
+        owner:SetText(liveText())
+    end)
+    button(panel,L("Frame tree"),118,124,y,function()
+        ui.treeOpen=true
+        ui.right:Show()
+        fit()
+        ui.details()
+    end)
+    y=y+30
 
     -- Section 2: Ansicht & Hintergrund
     section(L("2 · View and background"))
@@ -1993,6 +2246,16 @@ local function buildInspectPanel(parentScroll,colW)
         if scene and not (scene.variant.id=="native" or scene.variant.id=="modular" or scene.variant.isNative) then later() else selectCard(true) end
     end)
     y=y+26
+    button(panel,L("Save snapshot"),colW,0,y,function()
+        if scene then refresh() end
+        if not profile then return end
+        local entry=S.storage.saveSnapshot(profile)
+        statusNotice=L("Snapshot saved · ")..entry.profileId
+        refresh()
+    end)
+    y=y+27
+    button(panel,L("Compare saved profiles"),colW,0,y,function() ui.openDiff() end)
+    y=y+29
 
     -- Section 4: Aufnahme
     section(L("4 · Capture"))
@@ -2040,15 +2303,18 @@ local function buildInspectPanel(parentScroll,colW)
         exportPanel:loadRaw(res.json,L("Batch export (%d variants)   ·   Ctrl+A / Ctrl+C"):format(#res.saved))
     end)
     y=y+30
-    panel:SetHeight(y)
+    group(nil,y)
     if parentScroll.UpdateScrollChildRect then parentScroll:UpdateScrollChildRect() end
     updateSaveButton()
-    return panel
+    return root
 end
 
 toggleGUI=function()
     if state.capturing or guiHidden then restore() return end
     stopCanvasDrag()
+    ui.preview:cancel()
+    ui.diff:Hide()
+    ui.cancelBinding()
     exportPanel:Hide()
     local focus=GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if ui.inputs[focus] then focus:ClearFocus() end
@@ -2066,6 +2332,7 @@ local function fitSelection()
         refresh()
         return
     end
+    if profile.camera then ui.resetView() end
     local k=math.min((canvas:GetWidth()-24)/profile.widthUI,(canvas:GetHeight()-24)/profile.heightUI,1)
     scene.offsetX,scene.offsetY=0,0
     saveSlot(state.item)
@@ -2074,6 +2341,25 @@ local function fitSelection()
 end
 
 local function setupWorkspace(side,hotkeys)
+    ui.diff=I.diffPanel(ui,controls)
+    ui.preview=I.preview(ui,controls,side)
+    function ui.openDiff()
+        if not ui.interactive() or state.mode~="inspect" then return end
+        ui.preview:cancel()
+        stopCanvasDrag()
+        exportPanel:Hide()
+        ui.diff:open()
+    end
+    function ui.hints()
+        local keys=ui.options.bindings
+        local click=state.mode=="design" and L("Ctrl + click · Select multiple layers").."\n"..keys.undo.." / "..keys.redo.." · "..L("Undo").." / "..L("Redo")
+            or L("Click · Select a region\nAlt + drag · Scale")
+        hotkeys:SetText(L("Shift + drag · Move the whole element\n")..click.."\n"..L("Wheel · Zoom   Right drag · Pan")
+            .."\n"..keys.toggle..L(" · UI    Esc · Back / Close"))
+        hotkeys:SetShown(not ui.helpOff and (not ui.options.compact or ui.helpOff==false))
+        ui.hideButton:SetText((L("UI · F8"):gsub("F8",function() return keys.toggle end)))
+    end
+    W.keys(ui,controls,ui.hints)
     ui.reveal=button(window,"Studio · Esc",110,12,12,restore)
     ui.reveal:SetFrameLevel(window:GetFrameLevel()+200)
     ui.reveal:SetAlpha(ui.revealAlpha)
@@ -2083,18 +2369,38 @@ local function setupWorkspace(side,hotkeys)
 
     local keys=CreateFrame("Frame",nil,window)
     ui.keys=keys
+    local shortcuts={
+        undo=function() ui.history(false) end,redo=function() ui.history(true) end,
+        reset=function() ui.resetView() end,profiles=ui.openDiff,
+        zoomIn=function() ui.zoom(1) end,zoomOut=function() ui.zoom(-1) end,
+        vertical=function() ui.addGuide("x") end,horizontal=function() ui.addGuide("y") end,
+        search=function()
+            side:Show()
+            inspectPanel:revealFirst()
+            fit()
+            search:SetFocus()
+            search:HighlightText()
+        end,
+    }
     keys:SetAllPoints(window)
     keys:SetShown(not InCombatLockdown())
     keyboard(keys,function(key)
         if key=="ESCAPE" and (guiHidden or state.capturing or controls:GetAlpha()==0) then
             restore() return true
         end
-        if key=="F8" then toggleGUI() return true end
-        if guiHidden or state.capturing or not ready() then return end
+        if ui.bindKey(key) then return true end
+        if key=="ESCAPE" and ui.diff:IsShown() then ui.diff:Hide() return true end
         if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then return end
-        if state.mode=="design" and IsControlKeyDown and IsControlKeyDown() and (key=="Z" or key=="Y") then
-            ui.history(key=="Y")
-            return true
+        local chord=W.chord(key)
+        if chord==ui.options.bindings.toggle then toggleGUI() return true end
+        if not ui.interactive() or exportPanel:IsShown() then return end
+        for action,fn in pairs(shortcuts) do
+            if chord==ui.options.bindings[action] then
+                if (action=="undo" or action=="redo") and state.mode~="design" then return end
+                if (action=="search" or action=="profiles") and state.mode~="inspect" then return end
+                fn()
+                return true
+            end
         end
     end)
 
@@ -2106,16 +2412,24 @@ local function setupWorkspace(side,hotkeys)
     detail:SetPoint("BOTTOMRIGHT",controls,"BOTTOMRIGHT",0,102)
     color(detail,.045,.086,.119,.98)
     detail:Hide()
-    at(label(detail,L("Properties"),"GameFontNormalLarge"),12,14)
-    divider(detail,12,40,202)
-    local description=at(label(detail,"","GameFontHighlightSmall"),12,56)
-    description:SetWidth(202)
+    local description=I.scrollText(detail)
+    description:SetPoint("TOPLEFT",detail,"TOPLEFT",12,-48)
+    description:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",-30,10)
+    ui.tree=I.treePanel(ui,detail,description,function(index)
+        state.region=index
+        later()
+    end)
     local function describe(r)
         if not r or not r.left then return L("Measurement pending") end
         return ("X %d     Y %d\n%d × %d px"):format(r.left,r.top,r.width,r.height)
     end
     ui.details=function()
         if not detail:IsShown() then return end
+        if ui.tree:mode(state.mode=="inspect") then
+            local tree,node=ui.tree:sync(scene,profile,state.region)
+            ui.hoverNode(tree,node)
+            return
+        end
         if state.mode=="design" then
             local n=designStage:getSelected()
             if not n then description:SetText(L("No layer selected")) return end
@@ -2130,7 +2444,7 @@ local function setupWorkspace(side,hotkeys)
                 a.targetNode=="canvas" and L("Canvas") or a.targetNode,a.dx,a.dy,n.scale*100,n.alpha*100)..warning)
         elseif scene and profile then
             local a=profile.regions[state.region] or profile.reference
-            local lines={scene.item.label,scene.variant.label,"",a.id or L("Whole element"),describe(a.pixelRange),
+            local lines={scene.item.label,scene.variant.label,I.badge(I.sceneStatus(scene)),a.id or L("Whole element"),describe(a.pixelRange),
                 ("%.1f × %.1f UI"):format(a.localUI.right-a.localUI.left,a.localUI.bottom-a.localUI.top),
                 "",a.resource or profile.nativeFrame, "", S.displayText(profile.verification),
                 ("Build %s · %s"):format(profile.client.build,profile.simulation and profile.simulation.mode or L("Native"))}
@@ -2156,7 +2470,7 @@ local function setupWorkspace(side,hotkeys)
                 end
                 local left=math.max(1,math.floor((detail:GetHeight()-370)/30))
                 for _,m in ipairs(cmp.matched or {}) do
-                    if m.maxDeltaUI>.01 and (not a.id or m.referenceRegion==a.id) then
+                    if I.exceeds(m,ui.options.tolerance) and (not a.id or m.referenceRegion==a.id) then
                         lines[#lines+1]=("|cffff785e%s  Δ %.2f UI|r"):format(m.referenceRegion,m.maxDeltaUI)
                         left=left-1
                         if left==0 then break end
@@ -2168,21 +2482,47 @@ local function setupWorkspace(side,hotkeys)
     end
 
     local footer=CreateFrame("Frame",nil,controls)
+    ui.footer=footer
     footer:SetPoint("BOTTOMLEFT")
     footer:SetPoint("BOTTOMRIGHT")
     footer:SetHeight(102)
     footer:EnableMouse(true)
     color(footer,.04,.067,.095)
     local bar=CreateFrame("Frame",nil,footer)
-    bar:SetSize(894,28)
+    bar:SetSize(1190,28)
     bar:SetPoint("TOPLEFT",footer,"TOPLEFT",10,-7)
     ui.bar=bar
-    button(bar,L("Library"),102,0,0,function() side:SetShown(not side:IsShown()) fit() end)
+    button(bar,L("Library"),102,0,0,function() ui.preview:cancel() side:SetShown(not side:IsShown()) fit() end)
     button(bar,"Details",75,106,0,function()
         detail:SetShown(not detail:IsShown()) fit() ui.details()
     end)
-    button(bar,L("Help"),64,185,0,function() ui.helpOff=not ui.helpOff hotkeys:SetShown(not ui.helpOff) end)
-    button(bar,L("UI · F8"),82,253,0,toggleGUI)
+    button(bar,L("Help"),64,185,0,function() ui.helpOff=hotkeys:IsShown() ui.hints() end)
+    ui.hideButton=button(bar,L("UI · F8"),82,253,0,toggleGUI)
+    button(bar,"−",27,894,0,function() ui.zoom(-1) end)
+    ui.zoomButton=button(bar,"100%",58,924,0,function() ui.resetView() end)
+    button(bar,"+",27,985,0,function() ui.zoom(1) end)
+    button(bar,L("View"),78,1016,0,function(owner)
+        MenuUtil.CreateContextMenu(owner,function(_,menu)
+            local function choice(name,action)
+                menu:CreateButton(name,function() if ui.interactive() then action() end end)
+            end
+            choice(L("Reset view"),ui.resetView)
+            choice(L("Vertical guide"),function() ui.addGuide("x") end)
+            choice(L("Horizontal guide"),function() ui.addGuide("y") end)
+            choice(L("Clear guides"),ui.clearGuides)
+            choice((ui.options.compact and "[x] " or "")..L("Compact mode"),function()
+                ui.options.compact=not ui.options.compact
+                ui.helpOff=nil
+                ui.hints()
+                fit()
+            end)
+            choice(L("Reset sidebar widths"),function()
+                ui.options.left,ui.options.right=284,226
+                fit()
+            end)
+        end)
+    end)
+    button(bar,L("Shortcuts"),90,1098,0,ui.bindMenu)
     local auto=button(bar,L("Fit"),96,339,0,fitSelection)
     local reset=button(bar,"100 %",74,439,0,function() scaleSlider:SetValue(1) end)
     local function pin(b,x,w)
@@ -2209,6 +2549,7 @@ local function setupWorkspace(side,hotkeys)
 end
 
 function S.open(requestedMode)
+    ui.options=W.options()
     S.initializeCatalog()
     if not InCombatLockdown() then S.refreshRuntimeCatalog() end
     if S.storage then
@@ -2234,15 +2575,20 @@ function S.open(requestedMode)
     returnPanel.caption:SetWidth(201)
     button(returnPanel,L("Back to Studio"),138,213,3,function() window:Show() end)
     returnPanel:Hide()
-    canvas=CreateFrame("Frame",nil,window)
-    canvas:SetPoint("TOPLEFT",window,"TOPLEFT",284,0)
-    canvas:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",0,76)
+    viewport=CreateFrame("Frame",nil,window)
+    viewport:SetAllPoints(window)
+    viewport:SetClipsChildren(true)
+    canvas=CreateFrame("Frame",nil,viewport)
+    canvas:SetPoint("CENTER")
+    canvas:SetSize(window:GetWidth(),window:GetHeight())
     canvas:SetClipsChildren(true)
     canvas:EnableMouse(true)
     canvas:SetScript("OnMouseDown",function(_,buttonName)
+        if ui.startNavigation(buttonName) then return end
         if buttonName=="LeftButton" or state.capturing then handleCanvasClick() end
     end)
     canvas:SetScript("OnMouseUp",function(_,buttonName)
+        ui.motion=nil
         if buttonName=="LeftButton" then stopCanvasDrag() end
     end)
     canvas:SetScript("OnEnter",function(c)
@@ -2251,7 +2597,7 @@ function S.open(requestedMode)
     end)
     canvas:SetScript("OnLeave",function(c)
         c:SetScript("OnUpdate",nil)
-        stopCanvasDrag()
+        if not ui.motion then stopCanvasDrag() end
         hoverRegionIndex=nil
         if overlay then overlay:clearHover() end
     end)
@@ -2263,13 +2609,15 @@ function S.open(requestedMode)
     canvas.designStage=designStage
     controls=CreateFrame("Frame",nil,window)
     controls:SetAllPoints()
+    W.navigation(ui,canvas,viewport,controls)
+    designStage.guides=ui.options.guides
     message=label(controls,"")
     message:SetPoint("CENTER",canvas,"CENTER")
     message:SetWidth(360)
     message:SetJustifyH("CENTER")
     controls:SetFrameLevel(canvas:GetFrameLevel()+20)
     local hotkeys=label(controls,"","GameFontHighlightSmall")
-    hotkeys:SetPoint("TOPRIGHT",canvas,"TOPRIGHT",-14,-22)
+    hotkeys:SetPoint("TOPRIGHT",viewport,"TOPRIGHT",-14,-22)
     hotkeys:SetJustifyH("RIGHT")
     hotkeys:SetAlpha(.7)
 
@@ -2307,13 +2655,14 @@ function S.open(requestedMode)
 
     setMode=function(mode)
         ui.request=nil
+        ui.preview:cancel()
+        ui.diff:Hide()
+        ui.cancelBinding()
         if state.capturing or guiHidden then restore() end
         state.mode=(mode=="design") and "design" or "inspect"
         stopCanvasDrag()
-        local click=state.mode=="design" and L("Ctrl + click · Select multiple layers\nCtrl + Z / Y · Undo / Redo")
-            or L("Click · Select a region\nAlt + drag · Scale")
         ui.mode(state.mode=="inspect")
-        hotkeys:SetText(L("Shift + drag · Move the whole element\n")..click..L("\nF8 · UI    Esc · Back / Close"))
+        ui.hints()
         exportPanel:Hide()
         inspectModeBtn:SetText((state.mode=="inspect" and "[x] " or "")..L("Inspector"))
         designModeBtn:SetText((state.mode=="design" and "[x] " or "")..L("Design mode"))
@@ -2349,44 +2698,61 @@ function S.open(requestedMode)
 
     setupWorkspace(side,hotkeys)
     exportPanel=export(controls)
+    W.grip(ui,side,"left",window)
+    W.grip(ui,ui.right,"right",window)
 
     fit=function()
-        -- Keep sidebar readable via scroll container; only compact gently on very narrow windows.
-        local k=math.min(1,window:GetWidth()/660)
-        if k<=0 then return end
-        side:SetScale(k)
+        local w,h=window:GetWidth(),window:GetHeight()
+        if w<1 or h<1 then return end
+        local compact=ui.options.compact and .84 or 1
+        local bottom=ui.options.compact and 78 or 102
+        ui.footer:SetHeight(bottom)
+        ui.bar:SetScale(math.max(.1,math.min(compact,(w-20)/ui.bar:GetWidth())))
+        local left=side:IsShown() and math.min(ui.options.left*compact,w*.4) or 0
+        local right=ui.right:IsShown() and math.min(ui.options.right*compact,w*.4) or 0
+        if left+right>w-180 then
+            local ratio=math.max(.25,(w-180)/(left+right))
+            left,right=left*ratio,right*ratio
+        end
         local _,_,factor=G.screen()
-        ui.bar:SetScale(math.min(1,(window:GetWidth()-20)/894))
-        local left,bottom=side:IsShown() and sideWidth*k or 0,102
-        local right=ui.right:IsShown() and 226 or 0
-        if window:GetWidth()-left-right<260 then ui.right:Hide() right=0 end
         if factor then
             local pixelsPerUnit=factor*window:GetEffectiveScale()
             left=math.floor(left*pixelsPerUnit+.5)/pixelsPerUnit
             bottom=math.floor(bottom*pixelsPerUnit+.5)/pixelsPerUnit
             right=math.floor(right*pixelsPerUnit+.5)/pixelsPerUnit
         end
-        canvas:ClearAllPoints()
+        if left>0 then
+            side:SetScale(left/sideWidth)
+            side:SetPoint("BOTTOMLEFT",controls,"BOTTOMLEFT",0,bottom/side:GetScale())
+        end
+        if right>0 then
+            ui.right:SetScale(math.min(compact,right/210))
+            ui.right:SetWidth(right/ui.right:GetScale())
+            ui.right:SetPoint("BOTTOMRIGHT",controls,"BOTTOMRIGHT",0,bottom/ui.right:GetScale())
+        end
+        viewport:ClearAllPoints()
+        viewport:SetPoint("TOPLEFT",window,"TOPLEFT",left,0)
+        viewport:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-right,bottom)
+        local vw,vh=math.max(1,w-left-right),math.max(1,h-bottom)
         local target=state.mode=="inspect" and state.simulation
         if target then
             local h=768/window:GetEffectiveScale()
             local w=h*target.width/target.height
-            canvas:SetSize(w,h)
-            canvas:SetScale(math.max(.01,math.min((window:GetWidth()-left-right)/w,(window:GetHeight()-bottom)/h)))
-            canvas:SetPoint("CENTER",window,"CENTER",(left-right)/(2*canvas:GetScale()),bottom/(2*canvas:GetScale()))
+            ui.placeCanvas(w,h,math.max(.01,math.min(vw/w,vh/h)))
         else
-            canvas:SetScale(1)
-            canvas:SetPoint("TOPLEFT",window,"TOPLEFT",left,0)
-            canvas:SetPoint("BOTTOMRIGHT",window,"BOTTOMRIGHT",-right,bottom)
+            ui.placeCanvas(vw,vh,1)
         end
         for _,slot in pairs(active) do
             if slot.scene and slot.scene.root:IsVisible() then slot.scene:center() end
         end
         exportPanel:fitTo(window)
+        ui.diff:fit()
         if sideScroll.UpdateScrollChildRect then sideScroll:UpdateScrollChildRect() end
         later()
     end
+    ui.fit=fit
     window:SetScript("OnSizeChanged",fit)
+    window:SetScript("OnUpdate",onUpdate)
     canvas:SetScript("OnSizeChanged",later)
     window:SetScript("OnShow",function()
         ui.failedRow=nil
@@ -2397,7 +2763,15 @@ function S.open(requestedMode)
         fit()
         setMode(state.mode)
     end)
-    window:SetScript("OnHide",function() ui.request=nil state.capturing=false stopCanvasDrag() restore() end)
+    window:SetScript("OnHide",function()
+        ui.request,ui.scan=nil,nil
+        ui.preview:cancel()
+        ui.cancelBinding()
+        ui.diff:Hide()
+        state.capturing=false
+        stopCanvasDrag()
+        restore()
+    end)
     window:SetScript("OnMouseDown",function()
         if state.capturing and not controls:IsShown() then state.capturing=false restore() end
     end)
@@ -2431,9 +2805,17 @@ function S.open(requestedMode)
         elseif event=="PLAYER_TARGET_CHANGED" then
             if state.mode=="inspect" then
                 local current=S.items[state.item]
-                if not customSpec and current and current.id=="target" and current.variants[state.variant].id=="native" then selectCard() end
+                if not customSpec and current and current.id=="target" and current.variants[state.variant].id=="native" then
+                    if state.capturing then restore() end
+                    if ui.options.live and ui.canPreview() then
+                        if scene then resampleLive(scene) else selectCard() end
+                    end
+                end
             end
         elseif event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then
+            ui.preview:cancel()
+            ui.diff:Hide()
+            ui.cancelBinding()
             ui.keys:SetShown(event=="PLAYER_REGEN_ENABLED")
             state.capturing=false
             stopCanvasDrag()

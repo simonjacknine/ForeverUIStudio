@@ -134,6 +134,45 @@ ForeverUIStudioDB = {{
         self.assertEqual(json.loads((designs_dir / 'Raid_HUD.json').read_text(encoding='utf-8'))['designName'], 'Raid HUD')
         self.assertIn('local x = 1', (designs_dir / 'Raid_HUD.lua').read_text(encoding='utf-8'))
 
+    def test_export_collisions_keep_each_layout_and_existing_files(self):
+        names = ['Raid HUD', 'Raid_HUD', 'Raid-HUD', 'raid_hud', 'Raid/HUD']
+        layouts = []
+        for name in names:
+            data = json.dumps({'type': 'ForeverUIStudioDesign', 'designName': name})
+            layouts.append(f'["{name}"]={{ json={json.dumps(data)}, lua="-- {name}" }}')
+        source = self.dir / 'saved.lua'
+        source.write_text('ForeverUIStudioDB={designs={' + ','.join(layouts) + '}}')
+        target = self.dir / 'exports'
+        target.mkdir()
+        existing = target / 'RAID_hud.lua'
+        existing.write_text('keep me')
+        sv.main([str(source), '--designs-dir', str(target)])
+        self.assertEqual(existing.read_text(), 'keep me')
+        self.assertEqual(len({f.name.casefold() for f in target.iterdir()}), 2 * len(names) + 1)
+        exported = set()
+        for file in target.glob('*.json'):
+            name = json.loads(file.read_text())['designName']
+            self.assertEqual(file.with_suffix('.lua').read_text().strip(), '-- ' + name)
+            exported.add(name)
+        self.assertEqual(exported, set(names))
+        with self.assertRaises((OSError, sv.LuaParseError)):
+            sv.main([str(source), '--out', str(source)])
+        self.assertTrue(source.read_text().startswith('ForeverUIStudioDB='))
+
+    def test_export_alpha_pairs_uses_captured_snapshot_and_separate_filenames(self):
+        source = self.dir / 'saved.lua'
+        source.write_text('''ForeverUIStudioDB={
+            profiles={["player.full"]={json='{"profileId":"player.full","previewScale":0.5}'}},
+            alphaPairs={["player.full"]={json='{"profileId":"player.full","previewScale":1}'}}
+        }''')
+        pairs = self.dir / 'pairs'
+        sv.main([str(source), '--alpha-pairs-dir', str(pairs)])
+        snapshot = pairs / 'player.full.json'
+        self.assertEqual(json.loads(snapshot.read_text())['previewScale'], 1)
+        sv.main([str(source), '--split-dir', str(pairs)])
+        self.assertEqual(json.loads(snapshot.read_text())['previewScale'], 1)
+        self.assertEqual(sorted(json.loads(f.read_text())['previewScale'] for f in pairs.iterdir()), [0.5, 1])
+
     def test_alpha_contour_png_and_fullscreen_auto_offset(self):
         # Fullscreen 40x30 screenshot, canvas starts at offset (10, 4).
         # Reference box in canvas coords: [2, 22) x [2, 18) -> 20x16 px.
@@ -186,6 +225,8 @@ ForeverUIStudioDB = {{
         result = ac.enrich_profile(p, a, b)
         self.assertEqual(result["alphaContour"]["opaquePixels"], 12)
         self.assertEqual(result["alphaContour"]["coordinates"], "screenPx")
+        camera = ac.enrich_profile(dict(p, camera={"zoom": 1.25}), a, b)
+        self.assertEqual(camera["verification"], "Nicht verifiziert")
         for paths in ((a, a), (b, a), (b, b)):
             self.assertEqual(ac.enrich_profile(p, *paths)["verification"], "Nicht verifiziert")
         for area in (dict(box, left=-1), dict(box, left=0, right=2), None):
@@ -213,6 +254,8 @@ ForeverUIStudioDB = {{
         self.assertEqual(result["differenceBoundsInCrop"], [1, 1, 2, 2])
         with self.assertRaises(ValueError):
             cr.compare(p, a, b, "71139", (2, 1))
+        with self.assertRaises(ValueError):
+            cr.compare(dict(p, camera={"zoom": 1.25}), a, b, "71346", (2, 1))
 
     def test_alpha_contour_tga_bottom_origin(self):
         def shape(x, y):

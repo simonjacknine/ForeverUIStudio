@@ -1,4 +1,4 @@
-# Forever UI Studio 1.0.2
+# Forever UI Studio 1.1.0
 
 [Deutsch](README.md) · [Patch notes](CHANGELOG.md)
 
@@ -6,7 +6,7 @@ Forever UI Studio is a standalone development addon for **WoW Forever 1.60.1**. 
 
 ## Getting started
 
-1. Download [ForeverUIStudio-1.0.2.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.0.2/ForeverUIStudio-1.0.2.zip). Extract it into the Forever installation's `Interface/AddOns` folder. Check that the manifest is at `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc`.
+1. Download [ForeverUIStudio-1.1.0.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.1.0/ForeverUIStudio-1.1.0.zip). Extract it into the Forever installation's `Interface/AddOns` folder. Check that the manifest is at `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc`.
 2. Enable the addon and type `/foreverui`. A German client selects German. All other clients use English. The Studio keeps text captured from the game, technical frame names and your custom names as supplied.
 3. Choose a sample from the library. The six categories cover player and target frames, the minimap, quest tracker, action bars, experience and reputation. Use **Full native view** to inspect what the client currently shows.
 
@@ -25,6 +25,36 @@ The first `/foreverui` after login or `/reload` opens the Inspector. Use `/forev
 | Ctrl+Z / Ctrl+Y | Undo or redo a layout edit. |
 
 A translucent **Studio · Esc** button remains available when the controls are hidden. The Studio pauses previews and keyboard shortcuts in combat. It leaves your key bindings intact.
+
+## Workspace in 1.1.0
+
+| Control | Action |
+| --- | --- |
+| Drag a sidebar grip | Resize that side. Right-click its grip to reset it. |
+| Click a group heading | Collapse or expand the tools in that group. |
+| Wheel or **− / +** | Zoom between 25% and 400%. The wheel keeps the point under the cursor in focus. |
+| Right or middle drag | Pan the view. Click the zoom percentage or press **Ctrl+0** to reset it. |
+| **View** or **Alt+V / Alt+H** | Add a vertical or horizontal guide. Drag to move it or right-click to remove it. Its label shows the offset from the canvas center in UI units. |
+| **View → Compact mode** | Reduce the size of the sidebars and footer. Use **Help** to show the shortcut hints again. |
+| **Shortcuts** | Choose an action and press a new combination. Esc cancels. Conflicts are reported. Bindings apply only within the Studio. |
+
+Navigation works in both modes. Use the scale slider or Alt-drag to resize an element. Reset the view before capturing an alpha pair or performing a native screenshot comparison. Design mode can snap to guides. Sidebar widths, collapsed groups, guides, compact mode, shortcut bindings, tolerance and the live update setting persist across reloads.
+
+### Inspecting children and anchors
+
+Press **Ctrl+F** in the Inspector to search. Typing or hovering over a result previews it without loading modules or opening game windows. Press Enter to select a directly available first result. **Any availability** filters the list. Green means available, amber indicates partial or layout-only content, red means blocked and blue means a further action is required. Some limitations only become apparent during capture.
+
+Open **Frame tree** from the Inspector or **Details**. Search by name or object type to keep matching nodes and their ancestors visible. Hidden children appear in gray. The Studio skips or marks protected branches. Hover over a row or select it to inspect the anchors. Live captures show readable **Blizzard anchors**, including targets, relative points and offsets. The pixel ruler connects measurable endpoints. Fixed examples show **Studio anchors**.
+
+**Live updates** samples the selected dynamic source roughly once per second and rotates through other visible sources. Failed captures retain the previous preview. Automatic updates pause during combat, editing, capture and profile comparison.
+
+### Comparing saved measurements
+
+1. Choose **Save snapshot** to give the current measurement its own ID. Save another measurement, for example after moving the same frame.
+2. Open **Compare saved profiles** or press **Ctrl+D**. Choose A and B. Select a row to highlight its bounds and inspect the deltas. The diagram uses the original preview pixel coordinates. Differences in resolution or scale can affect the result.
+3. Blue shows the previous position of a changed region, amber its new position, green an addition and red a removal. **?** means missing pixel data. Adjust the tolerance with **− / +** or type a value and press Enter. Geometry changes count when the absolute change in X, Y, width or height exceeds the threshold. Asset changes always count. The same tolerance controls red outlines in the live comparison.
+
+The diagram matches measured rectangles by region ID. Use `tools/compare_reference.py` for pixel-by-pixel screenshot comparisons.
 
 ## Inspector and library
 
@@ -45,13 +75,23 @@ Use native resolution or simulate 1080p, 1440p or 4K. The simulation changes the
 
 **Copy JSON** opens the selected profile. Press Ctrl+A and Ctrl+C to copy it. **Save to DB** stores a profile in `ForeverUIStudioDB`. **Export all variants** processes the built-in reference variants. The client writes SavedVariables to disk on logout or `/reload`.
 
-Profiles use the top-left origin with X increasing right and Y increasing down. Pixel bounds exclude the right and bottom edges. For simulated views use `captureRange` and `captureViewport` to locate the physical screenshot pixels. Profile IDs, field names and schema 1 reference labels retain their original format for compatibility.
+Profiles use the top-left origin with X increasing right and Y increasing down. Pixel bounds exclude the right and bottom edges. For simulated views use `captureRange` and `captureViewport` to locate the physical screenshot pixels. Existing profiles keep their IDs. New custom profiles distinguish paths such as `HUD.Test` and `HUD_Test`.
+
+The source repository includes Python 3 tools to extract SavedVariables and measure screenshots. Use the profile from `--alpha-pairs-dir` for the latest B/W capture of each profile ID. It retains the scale at capture time even if you save a different scale later.
+
+```sh
+python3 tools/extract_savedvariables.py ForeverUIStudio.lua --out profiles.json --split-dir out --alpha-pairs-dir pairs --designs-dir designs
+python3 tools/alpha_contour.py --black black.png --white white.png --profile pairs/player.full.json --out contour.json
+```
+
+The extractor preserves existing files. When names collide, it adds matching suffixes such as `-2` to related JSON and Lua files. Choose a new filename for `--out` and preferably use empty output folders for each run.
 
 ## Design mode
 
 - Add a whole element or an individual part. **Detach part** separates a region while retaining its size and masks. The layer list also lets you hide, reorder and group elements.
 - Connect one of nine anchors to the canvas, a layer or a part. X increases right and Y increases up. The Studio rejects circular connections. **Disconnect** preserves the current position.
 - Use **Snap** for edges, centers and region anchors. The grid supports 4, 8 or 16 UI units. Up to 40 edits remain available in session history.
+- Undo and redo reuse existing previews. If a deleted layer's source is unavailable, the Studio restores a placeholder at the recorded size. Open the relevant game window and reload the draft to capture the layer again.
 - **Save**, **Save a copy**, **Load layout** and **Compare layouts** manage named layouts. **Load draft** restores the last nonempty draft. Save a selection as a component to insert its layers and internal connections elsewhere.
 - **Design JSON** includes sources, anchors, groups, layers and measurements. **Import JSON** replaces the current layout only after validation succeeds. **Lua code** exports `ApplyForeverUIDesign(root, resolver)`. Supply your own private frames and regions using the resolver.
 

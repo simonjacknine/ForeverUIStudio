@@ -11,6 +11,7 @@ function Stage:document()
         d.nodes[i]={id=n.id,label=n.label,zIndex=i,source={itemId=src.itemId,variantId=src.variantId,
             frameName=src.frameName,subElement=src.subElement,
             modules=src.modules and S.copyActionModules(src.modules)},group=n.group,
+            nativeSizeUI={width=n.nativeWidth,height=n.nativeHeight},
             scale=n.scale,alpha=n.alpha,visible=n.visible,hiddenParts=S.array({unpack(n.hiddenParts)}),
             anchor={point=n.anchor.point,targetNode=n.anchor.targetNode,targetPart=n.anchor.targetPart,
                 relativePoint=n.anchor.relativePoint,dx=n.anchor.dx,dy=n.anchor.dy}}
@@ -37,10 +38,13 @@ function Stage:travel(forward)
     local from=forward and self.redo or self.undo
     local to=forward and self.undo or self.redo
     if not from or #from==0 then return false,L("No more steps") end
-    local ok,err=pcall(self.importJSON,self,from[#from])
+    local ok,err=pcall(function()
+        return self:loadData(S.design.decodeJSON(from[#from]),true)
+    end)
     if not ok then return false,err end
     push(to,self.current)
-    self.current=table.remove(from)
+    table.remove(from)
+    self.current=S.json(self:document())
     if #self.nodes>0 then S.storage.db().draft=self.current end
     return true,forward and L("Redone") or L("Undone")
 end
@@ -112,7 +116,17 @@ function Stage:dragStart()
             for i=1,3 do d.xs[#d.xs+1]=x[i] d.ys[#d.ys+1]=y[i] end
         end
     end
-    if self.magnet then guide(self.root) end
+    if self.magnet then
+        guide(self.root)
+        local r=G.rect(self.canvas)
+        local scale=self.canvas:GetEffectiveScale()
+        if r then
+            for _,g in ipairs(self.guides or {}) do
+                if g.axis=="x" then d.xs[#d.xs+1]=(r.left+r.right)/2+g.pos*scale
+                else d.ys[#d.ys+1]=(r.top+r.bottom)/2+g.pos*scale end
+            end
+        end
+    end
     for _,n in ipairs(self:topologicalOrder()) do
         local selected=self:isSelected(n)
         local parentMoves=follows[n.anchor.targetNode]

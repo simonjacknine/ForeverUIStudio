@@ -55,14 +55,21 @@ local function image(s,id,asset,layer,sub,w,h,x,y)
     s:place(id,obj,key,"texture","BOTTOMLEFT",nil,"BOTTOMLEFT",x,y,true)
 end
 
-local function slotData(prefix,index,offset)
+local function currentPage()
+    local getPage=C_ActionBar and C_ActionBar.GetActionBarPage or GetActionBarPage
+    if not getPage then return 1 end
+    local ok,page=pcall(getPage)
+    return ok and G.number(page) and page>=1 and page or 1
+end
+
+local function slotData(prefix,index,offset,page)
     local button=_G[prefix..index]
     local slot=offset+index
     if offset==0 then
         if button and G.number(button.action) and button.action>0 then
             slot=button.action
-        elseif GetActionBarPage then
-            slot=12*(GetActionBarPage()-1)+index
+        else
+            slot=12*(page-1)+index
         end
     end
     local getTexture=C_ActionBar and C_ActionBar.GetActionTexture or GetActionTexture
@@ -188,7 +195,7 @@ local function actionState(s,key,slot,x,y)
     s.sample.dynamic=true
 end
 
-local function row(s,id,prefix,offset,start,y)
+local function row(s,id,prefix,offset,start,y,page)
     local main=id=="main"
     if main then image(s,"mainFrame","UI-HUD-ActionBar-Frame","BACKGROUND",-3,rowWidth+10,56,start-6,y-5) end
     for i=1,12 do
@@ -196,7 +203,7 @@ local function row(s,id,prefix,offset,start,y)
         local x=start+(i-1)*47
         local bg=main and "UI-HUD-ActionBar-IconFrame-Slot" or "UI-HUD-ActionBar-IconFrame-Background"
         image(s,key,bg,"BACKGROUND",0,45,45,x,y)
-        local ok,file,text,slot,gamepad=pcall(slotData,prefix,i,offset)
+        local ok,file,text,slot,gamepad=pcall(slotData,prefix,i,offset,page)
         if ok and G.number(file) and file>0 then
             image(s,key.."Icon",file,"ARTWORK",0,45,45,x,y)
             iconMask(s,key.."Icon",64,64)
@@ -312,10 +319,9 @@ local function bags(s,start)
     return x+45
 end
 
-local function pager(s)
-    local page=C_ActionBar and C_ActionBar.GetActionBarPage or GetActionBarPage
+local function pager(s,page)
     image(s,"pageUp","UI-HUD-ActionBar-PageUpArrow-Up","OVERLAY",7,17,14,-21,29)
-    caption(s,"pageNumber",tostring(page and page() or 1),17,10,-22,21,"GameFontNormal")
+    caption(s,"pageNumber",tostring(page),17,10,-22,21,"GameFontNormal")
     s.labels.pageNumber:SetDrawLayer("OVERLAY",7)
     image(s,"pageDown","UI-HUD-ActionBar-PageDownArrow-Up","OVERLAY",7,17,14,-21,9)
 end
@@ -397,8 +403,9 @@ function S.buildActionBar(s)
     for _,module in ipairs(S.actionModules) do s.sample.modules[module.id]=m[module.id] end
     s.root:SetSize(1,1)
     local right=0
-    if m.main then row(s,"main","ActionButton",0,0,0) right=rowWidth end
-    if m.page then pager(s) end
+    local page=(m.main or m.page) and currentPage()
+    if m.main then row(s,"main","ActionButton",0,0,0,page) right=rowWidth end
+    if m.page then pager(s,page) end
     if m.micro then right=microMenu(s,m.main and right+4.5 or 0) end
     if m.keyring or m.bags then
         local start=right+(m.micro and 7 or (m.main and 2 or 0))

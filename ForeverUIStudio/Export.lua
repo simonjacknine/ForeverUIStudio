@@ -35,7 +35,7 @@ S.json=encode
 
 local function coordinates(r, ref, view, scale, factor)
     local normalized=G.map(r,ref,1/(ref.right-ref.left),1/(ref.bottom-ref.top))
-    local raw=factor and G.map(r,view,factor,factor)
+    local raw=factor and G.mapPixels(r,view,factor)
     return {localUI=G.map(r,ref,1/scale,1/scale), normalized=normalized,
         previewPx=raw or {status="Nicht verifiziert",reason="Pixelkalibrierung"},
         pixelRange=raw and G.cover(raw) or {status="Nicht verifiziert",reason="Pixelkalibrierung"}}
@@ -45,8 +45,10 @@ function S.profile(scene,canvas,target)
     local view=assert(G.rect(canvas),L("Missing preview area"))
     local sw,sh,factor=G.screen()
     local physicalFactor=factor
+    local zoom=canvas.cameraZoom or 1
     local baseFactor=factor
-    local fitScale=1
+    local fitScale=zoom
+    if factor then factor=factor/zoom end
     if target then
         baseFactor=target.height/768
         fitScale=canvas:GetScale()
@@ -60,7 +62,7 @@ function S.profile(scene,canvas,target)
     if scene.buildStatus then client.buildStatus=scene.buildStatus end
     local missing={status="Nicht verifiziert",reason="Pixelkalibrierung"}
     local hasRoot,screenRoot=pcall(G.rect,UIParent)
-    local absolute=physicalFactor and hasRoot and screenRoot and G.map(view,screenRoot,physicalFactor,physicalFactor)
+    local absolute=physicalFactor and hasRoot and screenRoot and G.mapPixels(view,screenRoot,physicalFactor)
     local originPx=absolute and {x=absolute.left,y=absolute.top} or missing
     local function area(r)
         local a=coordinates(r,ref,view,scale,factor)
@@ -82,7 +84,7 @@ function S.profile(scene,canvas,target)
         previewResolution=factor and G.cover(G.map(view,view,factor,factor)) or missing,
         screenResolution=(G.number(sw) and G.number(sh)) and {width=sw,height=sh} or missing,
         baseUnitToPixels=baseFactor or missing,reference=area(ref),nativeFrameBounds=area(assert(G.rect(scene.root))),
-        regions={},anchors={},protection={},sample=scene.sample,
+        regions={},anchors={},protection={},sample=scene.sample,nativeHierarchy=scene.hierarchy,
         coordinates="TOPLEFT; x/u rechts, y/v unten; dx=u*widthUI, dy=-v*heightUI; Pixelbereiche halboffen",
         protectionRule="Geometrische Reservierungsflächen für Skycoat, einschließlich transparenter Pixel"}
     if target then
@@ -90,6 +92,7 @@ function S.profile(scene,canvas,target)
         p.captureViewport=absolute or missing
         p.previewResolution={left=0,top=0,right=target.width,bottom=target.height,width=target.width,height=target.height}
     end
+    if zoom~=1 or canvas.cameraMoved then p.camera={zoom=zoom} end
     for _,key in ipairs(G.order) do
         local uv=G.points[key]
         p.anchors[key]={u=uv[1],v=uv[2],dx=uv[1]*p.widthUI,dy=-uv[2]*p.heightUI,
@@ -110,6 +113,7 @@ function S.profile(scene,canvas,target)
         a.layoutAnchor=part.anchor
         a.layoutAnchors=part.layoutAnchors
         a.nativeAnchors=part.sourceAnchors
+        a.nativeSource=part.sourceId
         local nativePoints={}
         local pointScale=part.obj:GetEffectiveScale()/scale
         for j=1,part.obj:GetNumPoints() do

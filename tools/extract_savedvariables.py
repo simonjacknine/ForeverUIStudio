@@ -181,10 +181,10 @@ def parse_savedvariables(text):
     return db
 
 
-def extract_profiles(db):
-    raw_profiles = db.get('profiles') or {}
+def extract_profiles(db, field='profiles'):
+    raw_profiles = db.get(field) or {}
     if not isinstance(raw_profiles, dict):
-        raise LuaParseError('ForeverUIStudioDB.profiles must be a table.')
+        raise LuaParseError(f'ForeverUIStudioDB.{field} must be a table.')
     profiles = []
     for profile_id in sorted(raw_profiles):
         entry = raw_profiles[profile_id]
@@ -217,42 +217,74 @@ def extract_designs(db):
     return designs
 
 
+def plan_exports(args, profiles, pairs, designs):
+    """Allocate case-insensitive names before writing, reserving JSON/Lua pairs together."""
+    occupied = {}
+    outputs = []
+
+    def names(directory):
+        directory = directory.resolve()
+        if directory not in occupied:
+            directory.mkdir(parents=True, exist_ok=True)
+            occupied[directory] = {p.name.casefold() for p in directory.iterdir()}
+        return occupied[directory]
+
+    def encode(data):
+        return json.dumps(data, ensure_ascii=False, indent=2 if args.pretty else None, sort_keys=True) + '\n'
+
+    def reserve(directory, name, data, lua=None):
+        used = names(directory)
+        base = re.sub(r'[^A-Za-z0-9._-]+', '_', str(name)).strip('.')[:180] or 'unnamed'
+        if re.fullmatch(r'CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]', base.split('.')[0], re.I):
+            base = '_' + base
+        stem = base
+        number = 1
+        while any((stem + ext).casefold() in used for ext in ('.json', '.lua')):
+            number += 1
+            stem = f'{base}-{number}'
+        if number > 1:
+            print(f'Name collision for {name!r}, saving as {stem}.json', file=sys.stderr)
+        used.update((stem + ext).casefold() for ext in ('.json', '.lua'))
+        outputs.append((directory / (stem + '.json'), encode(data)))
+        if lua:
+            outputs.append((directory / (stem + '.lua'), lua.rstrip() + '\n'))
+
+    if args.out:
+        used = names(args.out.parent)
+        if args.out.name.casefold() in used:
+            raise FileExistsError(f'Output already exists. Choose a new --out path: {args.out}')
+        used.add(args.out.name.casefold())
+        outputs.append((args.out, encode(profiles)))
+    if args.split_dir:
+        for profile in profiles:
+            reserve(args.split_dir, profile['profileId'], profile)
+    for pair in pairs:
+        reserve(args.alpha_pairs_dir, pair['profileId'], pair)
+    for design in designs:
+        reserve(args.designs_dir, design['designName'], design['data'], design['lua'])
+    return outputs
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('savedvariables', type=Path, help='Path to SavedVariables/ForeverUIStudio.lua')
     parser.add_argument('--out', type=Path, help='Write combined JSON array of profiles to this file')
     parser.add_argument('--split-dir', type=Path, help='Write one JSON file per profileId into this directory')
+    parser.add_argument('--alpha-pairs-dir', type=Path, help='Write profiles as recorded at B/W capture time')
     parser.add_argument('--designs-dir', type=Path, help='Write Design Mode layouts (.json and .lua) into this directory')
     parser.add_argument('--pretty', action='store_true', help='Indent output JSON')
     args = parser.parse_args(argv)
-    if not args.out and not args.split_dir and not args.designs_dir:
-        parser.error('Specify --out, --split-dir and/or --designs-dir.')
+    if not any((args.out, args.split_dir, args.alpha_pairs_dir, args.designs_dir)):
+        parser.error('Specify --out, --split-dir, --alpha-pairs-dir or --designs-dir.')
     db = parse_savedvariables(args.savedvariables.read_text(encoding='utf-8-sig'))
-    profiles = extract_profiles(db)
-    indent = 2 if args.pretty else None
-    if args.out:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(profiles, ensure_ascii=False, indent=indent, sort_keys=True) + '\n', encoding='utf-8')
-    if args.split_dir:
-        args.split_dir.mkdir(parents=True, exist_ok=True)
-        for prof in profiles:
-            safe = re.sub(r'[^A-Za-z0-9._-]+', '_', str(prof['profileId']))
-            target = args.split_dir / f'{safe}.json'
-            target.write_text(json.dumps(prof, ensure_ascii=False, indent=indent, sort_keys=True) + '\n', encoding='utf-8')
-    design_count = 0
-    if args.designs_dir:
-        designs = extract_designs(db)
-        design_count = len(designs)
-        args.designs_dir.mkdir(parents=True, exist_ok=True)
-        for item in designs:
-            safe = re.sub(r'[^A-Za-z0-9._-]+', '_', str(item['designName']))
-            (args.designs_dir / f'{safe}.json').write_text(
-                json.dumps(item['data'], ensure_ascii=False, indent=indent, sort_keys=True) + '\n',
-                encoding='utf-8',
-            )
-            if item['lua']:
-                (args.designs_dir / f'{safe}.lua').write_text(item['lua'].rstrip() + '\n', encoding='utf-8')
-    print(f'Extracted {len(profiles)} profiles and {design_count} designs from {args.savedvariables.name}')
+    profiles = extract_profiles(db) if args.out or args.split_dir else []
+    pairs = extract_profiles(db, 'alphaPairs') if args.alpha_pairs_dir else []
+    designs = extract_designs(db) if args.designs_dir else []
+    for path, text in plan_exports(args, profiles, pairs, designs):
+        with path.open('x', encoding='utf-8') as output:
+            output.write(text)
+    print(f'Extracted {len(profiles)} profiles, {len(pairs)} alpha pairs and {len(designs)} designs '
+          f'from {args.savedvariables.name}')
 
 
 if __name__ == '__main__':

@@ -1,3 +1,22 @@
+## [1.1.0] - 2026-12-14
+
+### Added
+
+- Inspect the frame tree, search its children and follow Blizzard anchor relationships. Live updates refresh dynamic frames while you work.
+- Preview search results and filter the library by availability. Status colors distinguish available, incomplete and blocked content.
+- Save separate snapshots of the same frame and compare two profiles by region ID. The color overlay shows geometry changes, additions and removals with adjustable pixel tolerance.
+- Resize both sidebars, collapse tool groups or enable compact mode. Zoom with the wheel, pan with a right or middle drag and add movable guides from View.
+- Change Studio shortcuts in the footer. Ctrl+F focuses search, Ctrl+D compares profiles and Ctrl+0 resets the view.
+
+### Fixed
+
+- Editing a layer preserves the layout name you typed, even before you press Enter. Custom frame paths such as `HUD.Test` and `HUD_Test` now save to separate profiles.
+- The Inspector retains the last successful preview after combat or a failed lookup. It reuses working copies and checks whether the game has replaced a dynamic frame.
+- Undo and redo reuse existing layers. If a deleted layer's source is missing, a placeholder preserves its size and connections.
+- Invalid JSON numbers and incorrectly typed settings no longer replace the current layout. The importer positions all layers in one pass after checking their connections.
+- Pixel bounds tolerate floating-point rounding at integer edges. The main action bar uses the displayed page when individual buttons have no slot data.
+- The offline extractor preserves existing files and gives conflicting exports distinct names. Use `--alpha-pairs-dir` to extract measurements saved with B/W captures.
+
 ## [1.0.2] - 2026-12-12
 
 ### Changed

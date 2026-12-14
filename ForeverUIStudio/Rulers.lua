@@ -6,7 +6,7 @@ function S.rulers(canvas)
     f:SetAllPoints()
     f:SetFrameLevel(canvas:GetFrameLevel()+16)
     f:SetClipsChildren(true)
-    local lines,labels={},{}
+    local lines,labels,anchorLines={},{},{}
     local hoverEdges,hoverBg,hoverLabel={}
     local function clear(pool)
         for _,w in ipairs(pool) do w:Hide() end
@@ -33,7 +33,7 @@ function S.rulers(canvas)
     local function pixelsPerUnit(profile)
         local factor=profile.baseUnitToPixels
         if type(factor)~="number" or factor<=0 then return end
-        return factor*f:GetEffectiveScale()/(profile.simulation and canvas:GetScale() or 1)
+        return factor*f:GetEffectiveScale()/(profile.simulation and canvas:GetScale() or canvas.cameraZoom or 1)
     end
     function f:drawHover(profile,region)
         self:clearHover()
@@ -69,7 +69,41 @@ function S.rulers(canvas)
         hoverLabel:SetPoint("TOPLEFT",self,"TOPLEFT",(lx+6*k)/k,-(ly+3*k)/k)
         hoverLabel:Show()
     end
+    -- Connect only measured endpoints. An external or protected target stays
+    -- in the text list without a guessed position on the canvas.
+    function f:drawAnchors(profile,tree,node)
+        clear(anchorLines)
+        local k=pixelsPerUnit(profile)
+        local b=node.box
+        if not k or not b or not b.left then return end
+        local used=0
+        local function line(x,y,w,h,endpoint)
+            used=used+1
+            local t=anchorLines[used] or newLine(self,"OVERLAY")
+            anchorLines[used]=t
+            placeLine(t,x,y,w,h,k,endpoint and 1 or .24,endpoint and .43 or .95,.86,.96)
+        end
+        local w,h=b.right-b.left,b.bottom-b.top
+        line(b.left,b.top,w,1) line(b.left,b.bottom,w,1)
+        line(b.left,b.top,1,h) line(b.right,b.top,1,h)
+        for _,anchor in ipairs(node.anchors or {}) do
+            local target=tree.byId[anchor.relativeId or (not tree.native and anchor.relative)]
+            local r=target and target.box
+            local to=anchor.relativePoint or anchor.point
+            if G.points[anchor.point] and G.points[to] then
+                local a=G.point(b,anchor.point)
+                if r and r.left then
+                    local z=G.point(r,to)
+                    line(math.min(a.x,z.x),a.y,math.abs(z.x-a.x),2)
+                    line(z.x,math.min(a.y,z.y),2,math.abs(z.y-a.y))
+                    line(z.x-4,z.y-4,9,9,true)
+                end
+                line(a.x-2,a.y-2,5,5)
+            end
+        end
+    end
     function f:draw(profile,area,point,compareRange)
+        clear(anchorLines)
         clear(lines)
         clear(labels)
         local k=pixelsPerUnit(profile)
@@ -140,7 +174,7 @@ function S.rulers(canvas)
         if cmp and cmp.matched then
             for _,m in ipairs(cmp.matched) do
                 local r=m.nativePixelRange
-                if r and r.left and m.maxDeltaUI>.01 and (not area.id or area.id==m.referenceRegion) then
+                if r and r.left and S.inspection.exceeds(m,cmp.tolerancePx or 0) and (not area.id or area.id==m.referenceRegion) then
                     local function edge(x,y,w,h) line(x,y,w,h,1,.28,.16,.95) end
                     edge(r.left,r.top,r.width,2)
                     edge(r.left,r.bottom-2,r.width,2)
@@ -200,6 +234,7 @@ function S.rulers(canvas)
         end
     end
     function f:drawDesign(data)
+        clear(anchorLines)
         clear(lines)
         clear(labels)
         self:clearHover()
