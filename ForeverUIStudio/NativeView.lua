@@ -34,9 +34,9 @@ local function readObject(o)
     if public(o:IsForbidden()) then error(L("Region is restricted"),0) end
 end
 
-local function nativeChild(o)
+local function nativeChild(o,includeHidden)
     readObject(o)
-    if not public(o:IsShown()) then return false end
+    if not includeHidden and not public(o:IsShown()) then return false end
     local location=o.GetSourceLocation and public(o:GetSourceLocation()) or ""
     local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
     return not addon or addon:match("^Blizzard_")
@@ -86,13 +86,15 @@ function S.hasCatalogContent(o,parent)
     return any(o:GetRegions()) or any(o:GetChildren())
 end
 
-local function sourceAnchors(o)
+local function sourceAnchors(o,paths)
     local anchors={}
     for i=1,public(o:GetNumPoints()) do
         local point,relative,to,dx,dy=values(o:GetPoint(i))
+        relative=relative or public(o:GetParent())
         readObject(relative)
         anchors[i]={point=point,relative=public(relative:GetName()) or public(relative:GetParentKey())
-            or S.unavailable("Unbenannter nativer Elternanker"),relativePoint=to,dxUI=dx,dyUI=dy}
+            or S.unavailable("Unbenannter nativer Elternanker"),relativeId=paths and paths[relative],
+            relativePoint=to,dxUI=dx,dyUI=dy}
     end
     return anchors[1] and anchors or S.unavailable("Impliziter nativer Anker")
 end
@@ -319,7 +321,8 @@ local function capture(s)
             if not name and s.variant.allowReputation then name=S.statusContainer("reputation") end
             assert(name,s.variant.allowReputation and L("No active XP or reputation bar") or L("XP bar is hidden"))
         end
-        original=customObj or (s.item.catalog and S.resolveCatalogFrame(s.item,true)) or resolvePath(name)
+        if s.item.catalog then original=S.resolveCatalogFrame(s.item,not s.noLoad)
+        else original=customObj or resolvePath(name) end
     end
     assert(original,L("Missing original frame: ")..tostring(name))
     readObject(original)
@@ -339,6 +342,36 @@ local function capture(s)
     if missing then s.sample.omissions=missing end
     local omitted=s.sample.omissions
     local moduleKey
+    -- Keep only plain data after capture. Resolve anchor targets after visiting
+    -- siblings so unnamed frames and forward references get their actual path.
+    local paths,objects,nodes={},{},{}
+    s.hierarchy=s.inspect and S.array() or nil
+    local function remember(o,id,parent,shown,blocked)
+        if not s.hierarchy or nodes[id] then return end
+        local node={id=id,parent=parent,shown=shown,blocked=blocked}
+        if o then
+            node.kind=public(o:GetObjectType())
+            paths[o],objects[id]=paths[o] or id,o
+        end
+        nodes[id]=node
+        s.hierarchy[#s.hierarchy+1]=node
+    end
+    local function childPath(child,id,n)
+        local key=public(child:GetParentKey())
+        if not key or key=="" then key=public(child:GetName()) or (child:GetObjectType()..n) end
+        return uniqueId(id.."."..tostring(key))
+    end
+    -- Hidden descendants still belong to the hierarchy, but never create
+    -- drawables, reserve pixels, or influence the measured bounds.
+    local function hidden(o,id,parent)
+        remember(o,id,parent,false)
+        if not o.GetChildren then return end
+        local function collect(child,i)
+            if nativeChild(child,true) then hidden(child,childPath(child,id,i),id) end
+        end
+        for i,v in ipairs({o:GetRegions()}) do pcall(collect,v,i) end
+        for i,v in ipairs({o:GetChildren()}) do pcall(collect,v,i) end
+    end
     local layers,levels={},{}
     local function issue(id,reason)
         omitted[#omitted+1]={region=id,status="Nicht verfügbar",reason=tostring(reason)}
@@ -354,9 +387,15 @@ local function capture(s)
         copy:SetSize((box.right-box.left)/unit/k,(box.bottom-box.top)/unit/k)
         s:place(id,copy,asset,role,"TOPLEFT","native","TOPLEFT",
             (box.left-origin.left)/unit/k,(origin.top-box.top)/unit/k,reserve)
-        local ok,anchors=pcall(sourceAnchors,o)
-        s.parts[#s.parts].module=moduleKey
-        s.parts[#s.parts].sourceAnchors=ok and anchors or S.unavailable("Geschützter nativer Anker")
+        local part=s.parts[#s.parts]
+        part.module=moduleKey
+        if s.hierarchy then
+            if not nodes[id] then remember(o,id,paths[o:GetParent()],true) end
+            part.sourceId=paths[o] or id
+        else
+            local ok,anchors=pcall(sourceAnchors,o)
+            part.sourceAnchors=ok and anchors or S.unavailable("Geschützter nativer Anker")
+        end
     end
     local function texture(o,t)
         local atlas=public(o:GetAtlas())
@@ -502,9 +541,13 @@ local function capture(s)
     end
     local function walk(frame,parent,id)
         readObject(frame)
+        if s.hierarchy then remember(frame,id,paths[frame:GetParent()],public(frame:IsShown())) end
         if frame~=original and not public(frame:IsShown()) then return end
         local alpha=public(frame:GetEffectiveAlpha())
-        if alpha==0 then return end
+        if alpha==0 then
+            if s.hierarchy then nodes[id].shown=false hidden(frame,id) end
+            return
+        end
         local kind=frame:GetObjectType()
         if kind=="Cooldown" then
             if public(frame:GetCooldownDuration())>0 then issue(id,"Zeitabhängige Cooldown-Überlagerung") end
@@ -560,16 +603,18 @@ local function capture(s)
             issue(id,"Dynamischer Textinhalt")
         end
         local function visit(child,n,isFrame)
-            if not nativeChild(child) then return end
+            if not nativeChild(child,s.hierarchy) then return end
             -- End caps, page controls and the key ring are independent switches.
             if moduleKey=="main" and (child==frame.EndCaps or child==frame.ActionBarPageNumber
                 or child==frame.VehicleLeaveButton) then return end
             if moduleKey=="bags" and child==KeyRingButton then return end
-            local key=public(child:GetParentKey())
-            if not key or key=="" then key=public(child:GetName()) or (child:GetObjectType()..n) end
-            local childId=uniqueId(id.."."..tostring(key))
+            local childId=childPath(child,id,n)
+            if s.hierarchy and not public(child:IsShown()) then hidden(child,childId,id) return end
             if isFrame then walk(child,holder,childId)
-            else region(child,holder,childId,alpha,frame,barInfo) end
+            else
+                remember(child,childId,id,true)
+                region(child,holder,childId,alpha,frame,barInfo)
+            end
         end
         local function guarded(child,i,isFrame)
             local firstObject,firstPart,firstLayer=#allocated+1,#s.parts+1,#layers+1
@@ -581,7 +626,10 @@ local function capture(s)
                 s.nodes[s.parts[j].id]=nil
                 table.remove(s.parts,j)
             end
-            issue(id..(isFrame and ".frame" or ".region")..i,err)
+            local failed=paths[child] or id..(isFrame and ".frame" or ".region")..i
+            if nodes[failed] then nodes[failed].blocked=true
+            else remember(nil,failed,id,false,true) end
+            issue(failed,err)
         end
         for i,o in ipairs({frame:GetRegions()}) do guarded(o,i,false) end
         for i,f in ipairs({frame:GetChildren()}) do guarded(f,i,true) end
@@ -616,6 +664,23 @@ local function capture(s)
         end
         error(L("No readable visible regions"),0)
     end
+    if s.hierarchy then
+        for _,node in ipairs(s.hierarchy) do
+            local obj=objects[node.id]
+            if obj and not node.blocked then
+                local ok,a=pcall(sourceAnchors,obj,paths)
+                node.anchors=ok and a or S.unavailable("Geschützter nativer Anker")
+                if node.shown or obj==original then
+                    local valid,r=pcall(rect,obj)
+                    if valid and r then node.boundsUI=G.map(r,origin,1/unit,1/unit) end
+                end
+            end
+        end
+        for _,part in ipairs(s.parts) do
+            local source=nodes[part.sourceId]
+            part.sourceAnchors=source and source.anchors
+        end
+    end
     local order={}
     for z in pairs(levels) do order[#order+1]=z end
     table.sort(order)
@@ -633,13 +698,18 @@ function S.customItem(frameName,frameObj)
         label=(frameObj.GetName and frameObj:GetName()) or (frameObj.GetParentKey and frameObj:GetParentKey()) or "PickedFrame"
     end
     label=tostring(label or L("Unknown"))
-    local safeId=label:gsub("[^%w_%-]","_")
+    -- Old IDs folded punctuation to underscores. Reserve a disjoint namespace
+    -- for paths and literal underscores so neither can overwrite a legacy ID.
+    local variantId="frame_"..label
+    if label:find("[^%w%-]") then
+        variantId="frame."..label:gsub("[^%w_%-]",function(c) return (".%02X"):format(c:byte()) end)
+    end
     local sources={
         mode="Freier Frame-Inspektor",
         files=S.array(),
     }
     local variant={
-        id="frame_"..safeId,
+        id=variantId,
         label=L("Custom frame · ")..label, exportLabel="Freier Frame · "..label,
         capture=capture,
         isNative=true,

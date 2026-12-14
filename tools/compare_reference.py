@@ -12,7 +12,7 @@ def compare(profile, native, studio, build, native_origin, threshold=0):
     client = profile.get("client", {})
     if str(client.get("build")) != str(build) or client.get("interface") != 16001:
         raise ValueError("Build oder Interface stimmt nicht mit dem Profil überein")
-    if profile.get("evidence") or profile.get("simulation") or profile.get("clipped"):
+    if profile.get("evidence") or profile.get("simulation") or profile.get("camera") or profile.get("clipped"):
         raise ValueError("Unbeschnittenes, natives Clientprofil erforderlich")
     if profile.get("sample", {}).get("omissions"):
         raise ValueError("Das Profil hat ausgelassene Regionen")

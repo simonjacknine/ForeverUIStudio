@@ -32,9 +32,24 @@ function G.union(a,b)
         right=math.max(a.right,b.right), bottom=math.max(a.bottom,b.bottom)}
 end
 
+-- Scale conversions can turn an integral edge into e.g. 3014.0000000000005.
+-- Snap only numerical noise, keeping genuine subpixels in the covered area.
+local function pixelEdge(value)
+    local nearest=math.floor(value+.5)
+    if math.abs(value-nearest)<1e-9 then return nearest end
+    return value
+end
+
+function G.mapPixels(r,origin,factor)
+    local px=G.map(r,origin,factor,factor)
+    px.left,px.top=pixelEdge(px.left),pixelEdge(px.top)
+    px.right,px.bottom=pixelEdge(px.right),pixelEdge(px.bottom)
+    return px
+end
+
 function G.cover(r)
-    local l,t = math.floor(r.left),math.floor(r.top)
-    local h,v = math.ceil(r.right),math.ceil(r.bottom)
+    local l,t = math.floor(pixelEdge(r.left)),math.floor(pixelEdge(r.top))
+    local h,v = math.ceil(pixelEdge(r.right)),math.ceil(pixelEdge(r.bottom))
     return {left=l,top=t,right=h,bottom=v,width=h-l,height=v-t}
 end
 

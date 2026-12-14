@@ -88,12 +88,29 @@ local function resolve(path)
     return obj
 end
 
+local function runtimeSource(frame,name)
+    if not name or (issecretvalue and issecretvalue(frame)) then return end
+    if type(frame)~="table" and type(frame)~="userdata" then return end
+    if _G[name]~=frame or not frame.IsForbidden or frame:IsForbidden() or not frame.GetChildren
+        or not frame.GetName or frame:GetName()~=name then return end
+    local location=frame.GetSourceLocation and frame:GetSourceLocation()
+    if type(location)=="string" then
+        return location:gsub("\\","/"):match("([Bb]lizzard_[%w_]+/.-%.[%a]+)")
+    end
+end
+
 local function canLoad(item)
     return C_AddOns and C_AddOns.IsAddOnLoadOnDemand(item.addon) and not C_AddOns.IsAddOnLoaded(item.addon)
 end
 
 function S.resolveCatalogFrame(item,load)
-    local obj=item.reference or resolve(item.native)
+    if item.runtime then
+        local frame=_G[item.native]
+        local source=runtimeSource(frame,item.native)
+        if source and source==item.sources.files[1] then return frame end
+        return nil
+    end
+    local obj=resolve(item.native)
     if not obj and load and canLoad(item) then
         local ok,reason=C_AddOns.LoadAddOn(item.addon)
         if not ok then error(item.addon..L(" could not be loaded (")..tostring(reason)..")",0) end
@@ -194,10 +211,10 @@ local function fold(text)
     return (text:gsub("[A-Z]+",string.lower):gsub("\195[\132\150\156]",umlauts))
 end
 
-local function makeItem(path,addon,source,reference)
+local function makeItem(path,addon,source,runtime)
     local filename=source:match("Interface/AddOns/(.*)") or source
     local item={id="frame."..path,hud=hud[path],label=names[path] or path,native=path,addon=addon,
-        reference=reference,templates={},opener=openers[path],catalog=true,
+        runtime=runtime,templates={},opener=openers[path],catalog=true,
         sources={frameXML=sourceBase..filename,files={filename}},
         variants={{id="native",label=L("Measure original"),exportLabel="Original vermessen",capture=captureCatalog,isNative=true}}}
     item.search=fold(item.label.." "..path.." "..addon:gsub("^Blizzard_",""))
@@ -229,12 +246,10 @@ local function registerRuntime(frame)
     local known=knownFrame(frame)
     if known then return known end
     local name=frame:GetName()
-    local location=frame.GetSourceLocation and frame:GetSourceLocation()
-    if type(location)~="string" then return end
-    local source=location:gsub("\\","/"):match("([Bb]lizzard_[%w_]+/.-%.[%a]+)")
-    if not source or not name or _G[name]~=frame then return end
+    local source=runtimeSource(frame,name)
+    if not source then return end
     local addon=source:match("^[^/]+")
-    S.items[#S.items+1]=makeItem(name,addon,source,frame)
+    S.items[#S.items+1]=makeItem(name,addon,source,true)
     index[name]=#S.items
     return #S.items
 end

@@ -140,6 +140,57 @@ if language == "deDE" then
             ["id"] = 5,
             ["version"] = "1.0.2",
         },
+        {
+            ["changes"] = {
+                {
+                    ["text"] = "Der Frame-Baum zeigt Unterelemente und Blizzard-Anker. Die Suche im Baum behält die übergeordneten Frames im Blick. Live-Updates aktualisieren dynamische Inhalte.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Die Bibliothek zeigt beim Suchen eine Vorschau und filtert nach Verfügbarkeit. Statusfarben unterscheiden verfügbare, unvollständige und gesperrte Inhalte.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Speichere Momentaufnahmen desselben Frames und vergleiche zwei Profile anhand ihrer Regions-IDs. Die farbige Ansicht zeigt Änderungen, neue und entfernte Regionen mit einstellbarer Pixeltoleranz.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Passe die Breite beider Seitenleisten an, klappe Werkzeuggruppen ein oder aktiviere den Kompaktmodus. Zoome mit dem Mausrad, verschiebe die Ansicht mit der rechten oder mittleren Maustaste und füge bewegliche Hilfslinien hinzu.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Über „Kürzel“ in der Fußzeile änderst du die Studio-Tastenkombinationen. Strg+F öffnet die Suche, Strg+D den Profilvergleich und Strg+0 setzt die Ansicht zurück.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Beim Bearbeiten einer Ebene bleibt der eingegebene Layoutname auch ohne Enter erhalten. Freie Frame-Pfade wie HUD.Test und HUD_Test erhalten getrennte Profile.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Nach einem Kampf oder einer fehlgeschlagenen Suche bleibt die letzte erfolgreiche Vorschau erhalten. Der Inspektor verwendet Arbeitskopien wieder und erkennt, wenn das Spiel einen dynamischen Frame ersetzt.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Rückgängig und Wiederholen verwenden vorhandene Ebenen weiter. Fehlt die Quelle einer gelöschten Ebene, bewahrt ein Platzhalter ihre Größe und Verbindungen.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Ungültige JSON-Zahlen und falsche Datentypen ersetzen das aktuelle Layout nicht mehr. Der Import prüft die Verbindungen und positioniert anschließend alle Ebenen in einem Durchlauf.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Rundungsfehler an ganzzahligen Pixelgrenzen erzeugen keine zusätzlichen Pixel mehr. Fehlen einzelne Platzangaben, verwendet die Hauptaktionsleiste die angezeigte Seite.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Der Offline-Export schützt vorhandene Dateien und vergibt bei Namenskonflikten eindeutige Dateinamen. Mit --alpha-pairs-dir erhältst du die Messwerte zu den Schwarz-Weiß-Aufnahmen.",
+                    ["type"] = "fixed",
+                },
+            },
+            ["date"] = "2026-12-14",
+            ["id"] = 6,
+            ["version"] = "1.1.0",
+        },
     }
 else
     profile = {
@@ -267,6 +318,57 @@ else
             ["date"] = "2026-12-12",
             ["id"] = 5,
             ["version"] = "1.0.2",
+        },
+        {
+            ["changes"] = {
+                {
+                    ["text"] = "Inspect the frame tree, search its children and follow Blizzard anchor relationships. Live updates refresh dynamic frames while you work.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Preview search results and filter the library by availability. Status colors distinguish available, incomplete and blocked content.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Save separate snapshots of the same frame and compare two profiles by region ID. The color overlay shows geometry changes, additions and removals with adjustable pixel tolerance.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Resize both sidebars, collapse tool groups or enable compact mode. Zoom with the wheel, pan with a right or middle drag and add movable guides from View.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Change Studio shortcuts in the footer. Ctrl+F focuses search, Ctrl+D compares profiles and Ctrl+0 resets the view.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Editing a layer preserves the layout name you typed, even before you press Enter. Custom frame paths such as HUD.Test and HUD_Test now save to separate profiles.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "The Inspector retains the last successful preview after combat or a failed lookup. It reuses working copies and checks whether the game has replaced a dynamic frame.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Undo and redo reuse existing layers. If a deleted layer's source is missing, a placeholder preserves its size and connections.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Invalid JSON numbers and incorrectly typed settings no longer replace the current layout. The importer positions all layers in one pass after checking their connections.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Pixel bounds tolerate floating-point rounding at integer edges. The main action bar uses the displayed page when individual buttons have no slot data.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "The offline extractor preserves existing files and gives conflicting exports distinct names. Use --alpha-pairs-dir to extract measurements saved with B/W captures.",
+                    ["type"] = "fixed",
+                },
+            },
+            ["date"] = "2026-12-14",
+            ["id"] = 6,
+            ["version"] = "1.1.0",
         },
     }
 end

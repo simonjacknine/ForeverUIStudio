@@ -4,11 +4,11 @@
 
 Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt UI-Elemente aus dem lokalen Spielclient, bietet feste Beispielzustände für sechs HUD-Elemente und exportiert die gemessene Geometrie für Skycoat.
 
-## Installation und Bedienung · 1.0.2
+## Installation und Bedienung · 1.1.0
 
 Das Studio verwendet auf einem deutschen WoW-Client automatisch Deutsch. Bei allen anderen Spielsprachen und bei fehlender Spracherkennung ist Englisch die Standardsprache. Texte aus dem laufenden Spiel, technische Frame-Namen und eigene Layoutnamen bleiben erhalten. Die Beschriftungen im JSON-Profilformat der Version 1 bleiben für bestehende Werkzeuge kompatibel.
 
-Entpacke [ForeverUIStudio-1.0.2.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.0.2/ForeverUIStudio-1.0.2.zip) unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
+Entpacke [ForeverUIStudio-1.1.0.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.1.0/ForeverUIStudio-1.1.0.zip) unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
 
 Beim ersten Öffnen nach dem Anmelden oder `/reload` startet das Studio im Inspektor. Mit `/foreverui design` kannst du direkt im Design-Modus starten. Innerhalb derselben Sitzung bleibt der zuletzt gewählte Modus erhalten.
 
@@ -24,6 +24,36 @@ Beim ersten Öffnen nach dem Anmelden oder `/reload` startet das Studio im Inspe
 
 Das Studio verändert keine gespeicherten Tastenbelegungen. Im Kampf pausieren die Vorschau und die Studio-Kürzel. Die untere Aktionsleiste enthält **Bibliothek**, **Details**, **Hilfe**, **GUI · F8**, Aufnahme und Export. Beide Seitenleisten sind einklappbar. Das Raster passt seinen Kontrast an die Hintergrundfarbe an. Wähle eine Farbfläche oder bestätige einen RGB-Hexwert mit Enter.
 
+### Arbeitsfläche in 1.1.0
+
+| Bedienung | Wirkung |
+| --- | --- |
+| Am farbigen Griff einer Seitenleiste ziehen | Breite ändern. Rechtsklick setzt diese Seite zurück. |
+| Gruppenüberschrift anklicken | Werkzeuge ein- und ausklappen. |
+| Mausrad oder **− / +** | Zwischen 25 und 400 % zoomen. Mit dem Mausrad bleibt die Stelle unter dem Mauszeiger im Fokus. |
+| Rechte oder mittlere Maustaste ziehen | Die Ansicht verschieben. Ein Klick auf die Zoomzahl oder **Strg+0** setzt die Ansicht zurück. |
+| **Ansicht** oder **Alt+V / Alt+H** | Vertikale bzw. horizontale Hilfslinie hinzufügen. Ziehen verschiebt sie, Rechtsklick entfernt sie. Die Beschriftung gibt den Abstand zur Mitte in UI-Einheiten an. |
+| **Ansicht → Kompaktmodus** | Seitenleisten und Fußzeile verkleinern. Die Bedienhinweise lassen sich über **Hilfe** einblenden. |
+| **Kürzel** | Aktion wählen und neue Tastenkombination drücken. Esc bricht ab. Das Studio meldet Doppelbelegungen und speichert die Kürzel nur für das Studio. |
+
+Zoom und Navigation ändern die Ansicht in Inspektor und Design-Modus. Die Skalierung des Elements lässt sich weiterhin über den Regler oder Alt-Ziehen ändern. Für ein Schwarz-Weiß-Paar oder einen nativen Screenshot-Abgleich zuerst die Ansicht zurücksetzen. Der Magnet im Designer berücksichtigt die Hilfslinien. Seitenbreiten, Gruppen, Hilfslinien, Kompaktmodus, Kürzel, Toleranz und Live-Updates bleiben über `/reload` erhalten.
+
+### Unterelemente und Blizzard-Anker
+
+**Strg+F** öffnet die Suche im Inspektor. Beim Tippen oder Verweilen auf einem Treffer erscheint eine Vorschau. Die Suche lädt keine Blizzard-Module und öffnet keine Spielfenster. Enter übernimmt einen direkt verfügbaren ersten Treffer. **Alle Zustände** filtert nach Verfügbarkeit. Grün steht für verfügbar, Gelb für unvollständig oder nur Layout, Rot für gesperrt und Blau für eine erforderliche Aktion. Manche Einschränkungen werden erst beim Erfassen sichtbar.
+
+Öffne **Frame-Baum** direkt im Inspektor oder unter **Details**. Die Suche im Baum zeigt passende Namen und Objekttypen mitsamt ihren Eltern. Ausgeblendete Kinder erscheinen grau. Geschützte Inhalte werden übersprungen oder als gesperrt markiert. Bewege die Maus über einen Eintrag oder wähle ihn aus. In nativen Ansichten zeigt das Studio die lesbaren Blizzard-Anker mit Ziel, Gegenpunkt und Versatz. Sind beide Positionen messbar, verbindet die Pixelmessung sie farbig. Beispiele tragen die Kennzeichnung **Studio-Anker**.
+
+**Live-Updates** aktualisiert die ausgewählte dynamische Vorschau ungefähr einmal pro Sekunde und weitere sichtbare Quellen reihum. Bei einer fehlgeschlagenen Messung bleibt die letzte Kopie sichtbar. Während Kampf, Aufnahme, Bearbeitung oder geöffnetem Profilvergleich pausiert der automatische Abruf.
+
+### Gespeicherte Messprofile vergleichen
+
+1. Wähle unter **3 · Vermessung & Abgleich** die Aktion **Momentaufnahme speichern**. Diese Kopie erhält eine eigene ID. Speichere danach eine weitere Messung, etwa nach dem Verschieben eines Elements.
+2. Öffne **Messprofile vergleichen** oder drücke **Strg+D**. Wähle A und B und klicke auf eine Zeile, um die Region und ihre Abweichungen hervorzuheben. Die Ansicht zeigt die gemessenen Rechtecke im gemeinsamen Pixelkoordinatensystem der Vorschauen. Unterschiedliche Auflösungen und Skalierungen können das Ergebnis beeinflussen.
+3. Blau zeigt die alte Position einer Änderung, Gelb die neue, Grün hinzugekommene und Rot entfernte Regionen. **?** steht für fehlende Pixelwerte. Die Toleranz gilt für X, Y, Breite und Höhe. Erst wenn mindestens ein Betrag die Grenze überschreitet, zählt die Geometrie als geändert. Ressourcenwechsel werden immer markiert. Bestätige die Eingabe mit Enter oder nutze **− / +**. Die Toleranz gilt auch für die roten Markierungen im Soll/Ist-Abgleich.
+
+Der Vergleich ordnet Regionen anhand ihrer IDs zu. Für einen pixelweisen Bildvergleich verwende das separate Screenshot-Werkzeug weiter unten.
+
 ### Was sich in der korrigierten 1.0.0 geändert hat
 
 Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer Ansichten. Der Katalog umfasst zusätzlich 10.927 Quellpfade. Ein Pfad kann auch ein Unterelement eines Fensters sein. Der Filter **HUD live** enthält 75 vorab erfasste Einträge. Beim Öffnen ergänzt das Studio vorhandene Aktionsknöpfe, Ziel- und Fokuszauberleisten sowie die zugehörigen Zielrahmen.
@@ -37,7 +67,9 @@ Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer 
 3. **Einpassen** zentriert und verkleinert die Auswahl bei Bedarf. **100 %** stellt die native Größe in UI-Einheiten wieder her. Die globale UI-Skala bleibt unverändert. **Umschalt + Ziehen** bewegt das Element. **Alt + Ziehen** skaliert es. Wiederholte Klicks wechseln zwischen überlappenden Teilregionen.
 4. **Pixelmessung** zeigt Lineale und Anker. **Soll/Ist** vergleicht eine feste Variante mit dem passenden Original. Magenta umrandet die native Gesamtfläche. Rot markiert zuordenbare Abweichungen. **Details** und JSON enthalten Differenzen. Bei gleicher Zuordnungswahrscheinlichkeit bleibt die Region offen. **Neu vermessen** aktualisiert dynamische Daten.
 5. **Screenshot** nimmt nach drei Sekunden die sichtbare Zusammenstellung ohne Bedienung, Messung und Rückkehrbutton auf. Bei Bedarf die Screenshot-Taste im Client selbst drücken. Mit Klick oder Esc zur Bearbeitung zurückkehren. **Alpha-Paar S/W** isoliert die Auswahl automatisch und stellt danach Hintergrund und Sichtbarkeit wieder her. Bei Beschnitt oder aktiven modularen Cooldowns zuerst einpassen bzw. nach Ablauf neu vermessen.
-6. **JSON kopieren** öffnet den markierten Profiltext. **In DB speichern** und **Alle Varianten exportieren** schreiben in `ForeverUIStudioDB.profiles`. Pro Profil-ID bleibt der letzte Stand erhalten. Kopiere das zum Bildpaar passende Profil vor weiteren Messungen.
+6. **JSON kopieren** öffnet den markierten Profiltext. **In DB speichern** und **Alle Varianten exportieren** schreiben in `ForeverUIStudioDB.profiles`. Pro Profil-ID bleibt der letzte Stand erhalten. Das Messprofil zum letzten erfolgreichen Schwarz-Weiß-Paar liegt separat in `ForeverUIStudioDB.alphaPairs`.
+
+Bei einer fehlgeschlagenen Messung bleibt die letzte erfolgreiche Vorschau verfügbar. Ein ungültiger Frame-Name erscheint rot im Eingabefeld. Freie Frame-Pfade wie `HUD.Test` und `HUD_Test` bekommen beim Speichern unterschiedliche Profil-IDs. Bereits gespeicherte Profile behalten ihre bisherigen IDs.
 
 ### Design-Modus
 
@@ -46,7 +78,8 @@ Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer 
 - Teilregionen behalten ihre Originalgröße, ihre Masken und die Position verbundener Elemente. Bei einer unvollständigen Kopie zeigen die Details die ausgelassenen Regionen. Der Design-Export speichert sie als `nodes[].omissions`.
 - Wähle Ebenen in der hierarchischen Liste oder direkt auf der Bühne. Umschalt überspringt einzelne Teilregionen. **Strg + Klick** erweitert die Auswahl. **Gruppieren / lösen** verbindet Ebenen für gemeinsames Ziehen und Umschalten der Sichtbarkeit. **Magnet** rastet beim Ziehen an Kanten, Mittelpunkten und Regionsankern ein. Das optionale Raster hat 4, 8 oder 16 UI-Einheiten Abstand.
 - Verbinde ein Element über seine neun Anker mit der Bühne, einer anderen Ebene oder einer Teilregion. Die Verbindung darf keinen Kreis bilden. X wächst nach rechts, Y nach oben. **Verbindung lösen** bewahrt die Position. **Vor** und **Zurück** ändern die Reihenfolge.
-- Die letzten 40 Bearbeitungsschritte bleiben in der Sitzung verfügbar. **Entwurf laden** holt den letzten nichtleeren Zwischenstand aus den SavedVariables. Der Client schreibt diese beim Ausloggen bzw. bei `/reload` auf die Festplatte.
+- Die letzten 40 Bearbeitungsschritte bleiben in der Sitzung verfügbar. Rückgängig und Wiederholen verwenden vorhandene Kopien weiter. Fehlt beim Wiederherstellen einer gelöschten Ebene die Quelle, zeigt das Studio einen Platzhalter in der gespeicherten Größe. Öffne das betroffene Spielfenster und lade den Entwurf erneut, um die Quelle wieder zu erfassen.
+- **Entwurf laden** holt den letzten nichtleeren Zwischenstand aus den SavedVariables. Der Client schreibt diese beim Ausloggen bzw. bei `/reload` auf die Festplatte.
 - **Sichern** speichert unter dem Layoutnamen. **Kopie sichern** erzeugt einen freien Namen. **Layout vergleichen** listet Änderungen zu einem gespeicherten Layout. **Eigene Komponenten** speichert die Auswahl unter einem eigenen Namen. Beim Einfügen erhalten ihre Ebenen neue IDs und behalten interne Verbindungen.
 - **Design JSON** enthält Quellen, Anker, Gruppen, Ebenen und berechnete Geometrie. Beim Import wird der Entwurf erst nach erfolgreichem Aufbau aller Ebenen ersetzt. Der **Lua-Code** gibt die Funktion `ApplyForeverUIDesign(root, resolver)` zurück. Der Resolver muss private Frames bzw. Teilregionen für die übergebenen IDs liefern. Verwende dafür eigene UI-Objekte. Importe führen keinen fremden Lua-Code aus.
 
@@ -55,10 +88,14 @@ Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer 
 Die Werkzeuge laufen mit Python 3 im Projektordner. Die Installations-ZIP enthält ausschließlich das Addon.
 
 ```sh
-python3 tools/extract_savedvariables.py ForeverUIStudio.lua --out profiles.json --split-dir out --designs-dir designs
-python3 tools/alpha_contour.py --black schwarz.png --white weiss.png --profile out/player.full.json --out kontur.json
+python3 tools/extract_savedvariables.py ForeverUIStudio.lua --out profiles.json --split-dir out --alpha-pairs-dir pairs --designs-dir designs
+python3 tools/alpha_contour.py --black schwarz.png --white weiss.png --profile pairs/player.full.json --out kontur.json
 python3 tools/compare_reference.py --profile out/player.full.json --native original.png --studio studio.png --build 71346 --native-origin 120 90 --out vergleich.json
 ```
+
+`--alpha-pairs-dir` exportiert die Messwerte zum Aufnahmezeitpunkt, auch wenn du das Profil später in einer anderen Skalierung gespeichert hast. Verwende für jedes Bildpaar die zugehörige Datei aus diesem Verzeichnis. Ein weiteres Bildpaar derselben Profil-ID ersetzt den früheren Stand in den SavedVariables.
+
+Der Export überschreibt keine Dateien. Bei Namenskollisionen erhalten zusammengehörige JSON- und Lua-Dateien denselben Zusatz, etwa `-2`. Verwende für `--out` einen neuen Dateinamen und für jeden Durchlauf möglichst leere Zielordner.
 
 Verwende verlustfreie PNG-, TGA- oder BMP-Dateien. Die Alpha-Messung benötigt zwei identisch positionierte Aufnahmen mit freiem schwarzem bzw. weißem Hintergrund an mindestens zwei Bildecken. Sie prüft Reihenfolge, Kanalabweichungen, leere Bereiche und Beschnitt. Teilregionen beschreiben das zusammengesetzte Bild innerhalb des jeweiligen Rechtecks. Für eine Einzelkontur muss das Motiv isoliert sein.
 

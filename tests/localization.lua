@@ -48,6 +48,17 @@ local function check(locale, layout)
     api.click(expect("UI · F8", "GUI · F8"))
     assert(api.findButton("Studio · Esc"):IsVisible())
     api.click("Studio · Esc")
+    api.click(expect("Frame tree","Frame-Baum"))
+    local anchorTitle=expect("Studio anchors","Studio-Anker")
+    local found=false
+    for _,obj in ipairs(api.objects) do
+        if obj:IsVisible() and tostring(obj:GetText()):find(anchorTitle,1,true) then found=true end
+    end
+    assert(found)
+    api.click("Details")
+    api.click(expect("Compare saved profiles","Messprofile vergleichen"))
+    assert(api.findButton(expect("Changes only","Nur Unterschiede")):IsVisible())
+    api.click(expect("Close","Schließen"))
     local canvas
     for _,obj in ipairs(api.objects) do if obj.inspectHover then canvas=obj break end end
     assert(canvas)

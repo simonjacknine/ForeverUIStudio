@@ -243,7 +243,7 @@ function Stage:topologicalOrder()
     local function visit(node)
         local st = state[node.id]
         if st == 2 then return end
-        if st == 1 then return end
+        assert(st ~= 1, L("Cyclic connection not allowed (") .. node.id .. ")")
         state[node.id] = 1
         local targetId = node.anchor and node.anchor.targetNode
         if targetId and targetId ~= "canvas" and self.byId[targetId] then
@@ -273,8 +273,8 @@ function Stage:resolveAnchorTarget(anchor)
     return targetNode.frame, targetNode.id, nil
 end
 
-function Stage:applyLayout()
-    local ordered = self:topologicalOrder()
+function Stage:applyLayout(ordered)
+    ordered = ordered or self:topologicalOrder()
     local baseLevel = self.root:GetFrameLevel() + 2
     for idx, node in ipairs(self.nodes) do
         node.zIndex = idx
@@ -313,7 +313,33 @@ function Stage:release(node)
     node.frame = nil
 end
 
-function Stage:addNode(opts)
+-- History contains only authoring data. If a deleted live source disappears
+-- before Undo, keep its ID, size and links until the user can load it again.
+local function missingVisual(self, node, size)
+    local key = "history-placeholder"
+    self.pool[key] = self.pool[key] or {}
+    local scene = table.remove(self.pool[key])
+    if not scene then
+        local holder = CreateFrame("Frame", nil, self.root)
+        scene = S.newScene(holder)
+        scene.root:ClearAllPoints()
+        scene.root:SetAllPoints(holder)
+        scene.caption = scene.root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        scene.caption:SetAllPoints()
+    end
+    local holder = scene.root:GetParent()
+    holder:SetParent(self.root)
+    node.nativeWidth, node.nativeHeight = size.width, size.height
+    holder:SetSize(size.width, size.height)
+    local notice = L("Source not found: ") .. node.label
+    scene.caption:SetText(notice)
+    scene.partial = true
+    scene.sample.omissions = {{region=node.id,reason=notice}}
+    node.frame, node.scene, node.poolKey = holder, scene, key
+    node.partMap, node.visibleParts, node.placeholder = {}, {}, true
+end
+
+local function appendNode(self, opts, history)
     assert(type(opts) == "table", L("Invalid layer options"))
     local baseName = opts.id or opts.label
         or (opts.subElement and ((opts.itemId or "frame") .. "_" .. opts.subElement))
@@ -356,11 +382,29 @@ function Stage:addNode(opts)
         hiddenParts = copyTable(opts.hiddenParts or {}),
     }
 
-    local ok, err = pcall(self.buildNodeVisual, self, node)
-    if not ok then self:release(node) error(err, 0) end
+    local previous = history and history.byId[id]
+    if previous and not previous.placeholder and not previous.source.frameObj
+        and S.json(previous.source) == S.json(node.source)
+        and S.json(previous.hiddenParts) == S.json(node.hiddenParts) then
+        -- Transfer the visual only after the entire graph passes validation.
+        node.borrowed = previous
+        node.partMap = previous.partMap
+    else
+        local ok, err = pcall(self.buildNodeVisual, self, node)
+        if not ok then
+            self:release(node)
+            if not history or not opts.nativeSizeUI then error(err, 0) end
+            missingVisual(self, node, opts.nativeSizeUI)
+        end
+    end
     self.nodes[#self.nodes + 1] = node
     self.byId[id] = node
-    self.selectedId, self.selection = id, {}
+    return node
+end
+
+function Stage:addNode(opts)
+    local node = appendNode(self, opts)
+    self.selectedId, self.selection = node.id, {}
     self:applyLayout()
     return node
 end
@@ -638,6 +682,7 @@ function Stage:overlayData()
     local view = G.rect(self.canvas)
     local _, _, factor = G.screen()
     if not view or not factor then return nil end
+    factor=factor/(self.canvas.cameraZoom or 1)
     local out = {
         baseUnitToPixels = factor,
         selectedId = self.selectedId,
@@ -650,7 +695,7 @@ function Stage:overlayData()
         if node.visible ~= false and node.frame then
             local r = G.rect(node.frame)
             if r then
-                local px = G.map(r, view, factor, factor)
+                local px = G.mapPixels(r, view, factor)
                 out.nodes[#out.nodes + 1] = {
                     id = node.id,
                     label = node.label,
@@ -664,7 +709,7 @@ function Stage:overlayData()
                     local relObj = self:resolveAnchorTarget(node.anchor)
                     local tr = G.rect(relObj)
                     if tr then
-                        local tpx = G.map(tr, view, factor, factor)
+                        local tpx = G.mapPixels(tr, view, factor)
                         local fromP = G.point(px, node.anchor.point or "CENTER")
                         local toP = G.point(tpx, node.anchor.relativePoint or "CENTER")
                         out.links[#out.links + 1] = {
@@ -690,6 +735,8 @@ end
 function Stage:serialize()
     local view = G.rect(self.canvas)
     local sw, sh, factor = G.screen()
+    local baseFactor = factor
+    if factor then factor=factor/(self.canvas.cameraZoom or 1) end
     local version, build, _, interface = GetBuildInfo()
     local ordered = self:topologicalOrder()
 
@@ -714,7 +761,7 @@ function Stage:serialize()
         local r = nodeRects[node.id]
         local geom
         if r and compositeRef and compW > 0 and compH > 0 then
-            local rawPx = (factor and view) and G.map(r, view, factor, factor) or nil
+            local rawPx = (factor and view) and G.mapPixels(r, view, factor) or nil
             geom = {
                 localUI = G.map(r, compositeRef, 1 / rootScale, 1 / rootScale),
                 normalized = G.map(r, compositeRef, 1 / (compositeRef.right - compositeRef.left), 1 / (compositeRef.bottom - compositeRef.top)),
@@ -776,7 +823,7 @@ function Stage:serialize()
         designName = self.name or L("Untitled layout"),
         client = {version = version, build = build, interface = interface},
         screenResolution = (G.number(sw) and G.number(sh)) and {width = sw, height = sh} or S.unavailable("Pixelkalibrierung"),
-        baseUnitToPixels = factor or S.unavailable("Pixelkalibrierung"),
+        baseUnitToPixels = baseFactor or S.unavailable("Pixelkalibrierung"),
         gridSnap = self.gridSnap,
         magnet = self.magnet or false,
         compositeBoundsUI = {width = compW, height = compH},
@@ -860,15 +907,16 @@ function Stage:exportLua()
     return table.concat(lines, "\n")
 end
 
-local function assemble(self, data)
-    self.name = tostring(data.designName or L("Imported layout"))
-    self.gridSnap = tonumber(data.gridSnap) or 0
+local function assemble(self, data, history)
+    self.name = data.designName or L("Imported layout")
+    self.gridSnap = data.gridSnap or 0
     self.magnet = data.magnet == true
-    local pendingAnchors = {}
     local layerOrder = {}
+    local historySizes = history and {}
     for index, spec in ipairs(data.nodes) do
         local z = tonumber(spec.zIndex)
         layerOrder[#layerOrder + 1] = {spec = spec, index = index, z = G.number(z) and z or index}
+        if history then historySizes[spec.id] = spec.nativeSizeUI end
     end
     table.sort(layerOrder, function(a, b)
         if a.z == b.z then return a.index < b.index end
@@ -877,7 +925,8 @@ local function assemble(self, data)
     for _, item in ipairs(layerOrder) do
         local spec = item.spec
         local src = spec.source or {}
-        local node = self:addNode({
+        appendNode(self, {
+            nativeSizeUI = spec.nativeSizeUI,
             id = spec.id,
             label = spec.label,
             group = spec.group,
@@ -890,59 +939,125 @@ local function assemble(self, data)
             alpha = spec.alpha or 1,
             visible = spec.visible ~= false,
             hiddenParts = spec.hiddenParts,
-            anchor = {point = "CENTER", targetNode = "canvas", relativePoint = "CENTER", dx = 0, dy = 0},
-        })
-        if spec.anchor then
-            pendingAnchors[#pendingAnchors + 1] = {id = node.id, anchor = spec.anchor}
+            anchor = spec.anchor,
+        }, history)
+    end
+    -- All forward references now exist. Check targets, then detect cycles in
+    -- one graph traversal instead of relaying out every prefix of the document.
+    for _, node in ipairs(self.nodes) do
+        local a = node.anchor
+        if a.targetNode == "canvas" or a.targetPart == "" then a.targetPart = nil end
+        if a.targetNode ~= "canvas" then
+            local parent = assert(self.byId[a.targetNode], L("Target element not found"))
+            if a.targetPart and not parent.partMap[a.targetPart] and not parent.placeholder then
+                -- A live panel can return with different regions. Preserve the
+                -- missing anchor for history, but reject it in an external import.
+                local size = history and historySizes[parent.id]
+                if not size then error(L("Target part not found: ") .. a.targetPart, 0) end
+                parent.borrowed = nil
+                self:release(parent)
+                missingVisual(self, parent, size)
+            end
         end
     end
-    for _, item in ipairs(pendingAnchors) do
-        local a = item.anchor
-        assert(self:connect(item.id, a.point, a.targetNode, a.targetPart, a.relativePoint, a.dx, a.dy))
-    end
+    local ordered = self:topologicalOrder()
     self.selectedId = self.nodes[1] and self.nodes[1].id or nil
-    self:applyLayout()
-    return #self.nodes
+    if history then
+        for _, node in ipairs(self.nodes) do
+            local old = node.borrowed
+            if old then
+                node.frame, node.scene, node.poolKey = old.frame, old.scene, old.poolKey
+                node.visibleParts = old.visibleParts
+                node.nativeWidth, node.nativeHeight = old.nativeWidth, old.nativeHeight
+                node.frame:ClearAllPoints()
+                node.frame:SetParent(self.root)
+            end
+        end
+    end
+    self:applyLayout(ordered)
+    return ordered
 end
 
--- Stage imports out of sight. Even a late native capture or anchor failure must
--- leave the current nodes, their anchors and the saved layout name untouched.
-function Stage:loadData(data)
+local function optionalString(value)
+    return value == nil or type(value) == "string"
+end
+
+local function isObject(value)
+    return type(value) == "table" and getmetatable(value) == nil
+end
+
+local function validateDocument(data)
     assert(type(data) == "table" and type(data.nodes) == "table", L("Invalid design data"))
-    assert(not data.schemaVersion or data.schemaVersion == 1, L("Unknown layout version"))
-    assert(not data.nodeCount or data.nodeCount == #data.nodes, L("Incomplete layer list"))
-    assert(data.gridSnap==nil or G.number(data.gridSnap) and data.gridSnap>=0, L("Invalid grid"))
+    assert(data.schemaVersion == nil or data.schemaVersion == 1, L("Unknown layout version"))
+    assert(data.nodeCount == nil or data.nodeCount == #data.nodes, L("Incomplete layer list"))
+    assert(optionalString(data.designName) and (data.magnet == nil or type(data.magnet) == "boolean"), L("Invalid design data"))
+    assert(data.gridSnap == nil or G.number(data.gridSnap) and data.gridSnap >= 0, L("Invalid grid"))
     local ids = {}
+    local count = 0
     for i, n in pairs(data.nodes) do
-        assert(type(i) == "number" and i <= #data.nodes and type(n) == "table", L("Invalid layer"))
+        assert(G.number(i) and i >= 1 and i % 1 == 0 and i <= #data.nodes and type(n) == "table", L("Invalid layer"))
+        count = count + 1
         assert(type(n.id) == "string" and n.id == sanitizeId(n.id) and n.id ~= "canvas" and not ids[n.id], L("Invalid or duplicate ID"))
         ids[n.id] = true
-        assert(not n.group or type(n.group)=="string", L("Invalid group"))
-        assert(n.visible==nil or type(n.visible)=="boolean",L("Invalid visibility"))
-        assert(n.hiddenParts==nil or type(n.hiddenParts)=="table",L("Invalid regions"))
-        local hidden={}
+        assert(optionalString(n.group), L("Invalid group"))
+        assert(optionalString(n.label), L("Invalid layer name"))
+        assert(n.zIndex == nil or G.number(n.zIndex) and n.zIndex % 1 == 0 and n.zIndex > 0, L("Invalid layer"))
+        assert(n.visible == nil or type(n.visible) == "boolean", L("Invalid visibility"))
+        assert(n.hiddenParts == nil or type(n.hiddenParts) == "table", L("Invalid regions"))
+        local hidden = {}
         for index,id in pairs(n.hiddenParts or {}) do
             assert(type(index)=="number" and index>=1 and index<=#n.hiddenParts and index%1==0
                 and type(id)=="string" and id~="native" and not hidden[id],L("Invalid region"))
             hidden[id]=true
         end
-        assert(not n.label or type(n.label)=="string", L("Invalid layer name"))
+        assert(n.anchor == nil or isObject(n.anchor), L("Invalid anchor"))
         local a = n.anchor or {}
-        assert(G.points[a.point or "CENTER"] and G.points[a.relativePoint or "CENTER"], L("Invalid anchor"))
-        assert(G.number(a.dx or 0) and G.number(a.dy or 0), L("Invalid offset"))
-        assert(G.number(n.scale or 1) and (n.scale or 1) >= .25 and (n.scale or 1) <= 3 and G.number(n.alpha or 1)
-            and (n.alpha or 1) >= 0 and (n.alpha or 1) <= 1, L("Invalid scale or opacity"))
-        assert(type(n.source) == "table" and (type(n.source.itemId)=="string" or type(n.source.frameName)=="string"), L("Missing source"))
-        assert(not n.source.frameName or type(n.source.frameName)=="string", L("Invalid frame"))
+        assert((a.point == nil or G.points[a.point]) and (a.relativePoint == nil or G.points[a.relativePoint])
+            and optionalString(a.targetNode) and optionalString(a.targetPart), L("Invalid anchor"))
+        assert((a.dx == nil or G.number(a.dx)) and (a.dy == nil or G.number(a.dy)), L("Invalid offset"))
+        assert((n.scale == nil or G.number(n.scale) and n.scale >= .25 and n.scale <= 3)
+            and (n.alpha == nil or G.number(n.alpha) and n.alpha >= 0 and n.alpha <= 1), L("Invalid scale or opacity"))
+        local src = n.source
+        assert(type(src) == "table" and optionalString(src.itemId) and optionalString(src.frameName)
+            and (src.itemId or src.frameName) and optionalString(src.variantId)
+            and optionalString(src.subElement), L("Missing source"))
+        assert(src.kind == nil or src.kind == (src.frameName and "custom" or "catalog"), L("Invalid frame"))
+        assert(src.modules == nil or src.variantId == "modular" and isObject(src.modules), L("Invalid action bar modules"))
     end
+    assert(count == #data.nodes, L("Incomplete layer list"))
+end
+
+-- Ordinary imports build off screen. Only internal history can borrow existing
+-- visuals or recover an unavailable layer from its recorded dimensions.
+function Stage:loadData(data, fromHistory)
+    validateDocument(data)
     self.pool = self.pool or {}
     local temp = self.spare or Design.new(self.canvas)
     temp.pool, temp.nextSeq = self.pool, self.nextSeq
-    local ok, count = pcall(assemble, temp, data)
+    local ok, ordered = pcall(assemble, temp, data, fromHistory and self)
+    -- Assign ownership only once the layout succeeds. If the client rejects a
+    -- frame operation, restore the borrowed holders before recycling the rest.
+    local moved = false
+    if fromHistory then
+        for _, node in ipairs(temp.nodes) do
+            if node.borrowed and node.frame then
+                if ok then
+                    node.borrowed.frame = nil
+                else
+                    node.frame:ClearAllPoints()
+                    node.frame:SetParent(self.root)
+                    node.frame = nil
+                    moved = true
+                end
+                node.borrowed = nil
+            end
+        end
+    end
     if not ok then
         temp:clear()
         self.spare = temp
-        error(count, 0)
+        if moved then self:applyLayout() end
+        error(ordered, 0)
     end
     local visible = self.root:IsShown()
     self:clear()
@@ -953,11 +1068,11 @@ function Stage:loadData(data)
     temp.nodes, temp.byId, temp.selectedId = {}, {}, nil
     self.spare = temp
     self.root:SetShown(visible)
-    return count
+    return #ordered
 end
 
 -- Minimal Lua-5.1 JSON decoder so users can import shared ForeverUIStudioDesign JSON directly in-game.
-local function decodeJSON(str)
+local function decodeJSON(str, rejectNull)
     assert(type(str) == "string", L("Expected JSON text"))
     local pos, len = 1, #str
     local function skipWS()
@@ -987,7 +1102,7 @@ local function decodeJSON(str)
                 elseif esc == "u" then
                     local hex = str:sub(pos + 1, pos + 4)
                     local code = tonumber(hex, 16)
-                    assert(code, L("Invalid \\u escape"))
+                    assert(code and hex:match("^%x%x%x%x$"), L("Invalid \\u escape"))
                     pos = pos + 4
                     if code >= 0xD800 and code <= 0xDBFF then
                         assert(str:sub(pos+1,pos+2) == "\\u", L("Incomplete Unicode pair"))
@@ -1006,6 +1121,7 @@ local function decodeJSON(str)
                 end
                 pos = pos + 1
             else
+                assert(c:byte() >= 32, L("Invalid Unicode character"))
                 out[#out + 1] = c
                 pos = pos + 1
             end
@@ -1013,10 +1129,23 @@ local function decodeJSON(str)
         error(L("Unterminated JSON string"))
     end
     local function parseNumber()
-        local numStr = str:match("^-?%d+%.?%d*[eE]?[+-]?%d*", pos)
-        assert(numStr and tonumber(numStr), L("Invalid JSON number at position ") .. pos)
-        pos = pos + #numStr
-        return tonumber(numStr)
+        local start = pos
+        local function digits()
+            local last = str:match("^%d+()", pos)
+            assert(last, L("Invalid JSON number at position ") .. pos)
+            pos = last
+        end
+        if str:sub(pos,pos) == "-" then pos = pos + 1 end
+        if str:sub(pos,pos) == "0" then pos = pos + 1 else digits() end
+        if str:sub(pos,pos) == "." then pos = pos + 1 digits() end
+        if str:find("^[eE]",pos) then
+            pos = pos + 1
+            if str:find("^[+-]",pos) then pos = pos + 1 end
+            digits()
+        end
+        local value = tonumber(str:sub(start,pos-1))
+        assert(G.number(value), L("Invalid JSON number at position ") .. start)
+        return value
     end
     local function parseArray()
         pos = pos + 1
@@ -1066,7 +1195,10 @@ local function decodeJSON(str)
         elseif c == "[" then return parseArray()
         elseif str:sub(pos, pos + 3) == "true" then pos = pos + 4 return true
         elseif str:sub(pos, pos + 4) == "false" then pos = pos + 5 return false
-        elseif str:sub(pos, pos + 3) == "null" then pos = pos + 4 return nil
+        elseif str:sub(pos, pos + 3) == "null" then
+            assert(not rejectNull, L("Invalid design data"))
+            pos = pos + 4
+            return nil
         else return parseNumber() end
     end
     local res = parseValue()
@@ -1078,8 +1210,13 @@ end
 Design.decodeJSON = decodeJSON
 
 function Stage:importJSON(text)
-    local parsed = decodeJSON(text)
+    local parsed = decodeJSON(text, true)
     assert(type(parsed) == "table" and parsed.type == "ForeverUIStudioDesign", L("Invalid ForeverUIStudioDesign JSON"))
-    assert(type(parsed.nodes)=="table" and getmetatable(parsed.nodes)==getmetatable(S.array()), L("Missing layer list"))
+    local arrayType = getmetatable(S.array())
+    assert(type(parsed.nodes)=="table" and getmetatable(parsed.nodes)==arrayType, L("Missing layer list"))
+    for _, node in ipairs(parsed.nodes) do
+        assert(isObject(node), L("Invalid layer"))
+        assert(node.hiddenParts == nil or getmetatable(node.hiddenParts) == arrayType, L("Invalid regions"))
+    end
     return self:loadData(parsed)
 end

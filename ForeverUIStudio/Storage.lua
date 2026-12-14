@@ -115,6 +115,30 @@ function Store.recordAlphaPair(profile)
     return record
 end
 
+-- A pinned measurement must survive the next ordinary save of the same frame.
+function Store.saveSnapshot(profile)
+    local profiles=ensureDB().profiles
+    local copy={}
+    for k,v in pairs(profile) do copy[k]=v end
+    local i=1
+    repeat
+        copy.profileId=profile.profileId..".snapshot"..i
+        i=i+1
+    until not profiles[copy.profileId]
+    copy.sourceProfileId=profile.profileId
+    local entry=Store.saveProfile(copy)
+    entry.snapshot=true
+    return entry
+end
+
+function Store.measurement(id)
+    local record=ensureDB().profiles[id]
+    assert(type(record)=="table" and type(record.json)=="string",L("Invalid measurement profile"))
+    local data=S.design.decodeJSON(record.json)
+    assert(type(data)=="table" and data.profileId==id,L("Invalid measurement profile"))
+    return data
+end
+
 function Store.countProfiles()
     local db = ensureDB()
     local n = 0

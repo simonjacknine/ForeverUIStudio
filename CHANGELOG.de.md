@@ -1,3 +1,22 @@
+## [1.1.0] - 2026-12-14
+
+### Neu
+
+- Der Frame-Baum zeigt Unterelemente und Blizzard-Anker. Die Suche im Baum behält die übergeordneten Frames im Blick. Live-Updates aktualisieren dynamische Inhalte.
+- Die Bibliothek zeigt beim Suchen eine Vorschau und filtert nach Verfügbarkeit. Statusfarben unterscheiden verfügbare, unvollständige und gesperrte Inhalte.
+- Speichere Momentaufnahmen desselben Frames und vergleiche zwei Profile anhand ihrer Regions-IDs. Die farbige Ansicht zeigt Änderungen, neue und entfernte Regionen mit einstellbarer Pixeltoleranz.
+- Passe die Breite beider Seitenleisten an, klappe Werkzeuggruppen ein oder aktiviere den Kompaktmodus. Zoome mit dem Mausrad, verschiebe die Ansicht mit der rechten oder mittleren Maustaste und füge bewegliche Hilfslinien hinzu.
+- Über „Kürzel“ in der Fußzeile änderst du die Studio-Tastenkombinationen. Strg+F öffnet die Suche, Strg+D den Profilvergleich und Strg+0 setzt die Ansicht zurück.
+
+### Behoben
+
+- Beim Bearbeiten einer Ebene bleibt der eingegebene Layoutname auch ohne Enter erhalten. Freie Frame-Pfade wie `HUD.Test` und `HUD_Test` erhalten getrennte Profile.
+- Nach einem Kampf oder einer fehlgeschlagenen Suche bleibt die letzte erfolgreiche Vorschau erhalten. Der Inspektor verwendet Arbeitskopien wieder und erkennt, wenn das Spiel einen dynamischen Frame ersetzt.
+- Rückgängig und Wiederholen verwenden vorhandene Ebenen weiter. Fehlt die Quelle einer gelöschten Ebene, bewahrt ein Platzhalter ihre Größe und Verbindungen.
+- Ungültige JSON-Zahlen und falsche Datentypen ersetzen das aktuelle Layout nicht mehr. Der Import prüft die Verbindungen und positioniert anschließend alle Ebenen in einem Durchlauf.
+- Rundungsfehler an ganzzahligen Pixelgrenzen erzeugen keine zusätzlichen Pixel mehr. Fehlen einzelne Platzangaben, verwendet die Hauptaktionsleiste die angezeigte Seite.
+- Der Offline-Export schützt vorhandene Dateien und vergibt bei Namenskonflikten eindeutige Dateinamen. Mit `--alpha-pairs-dir` erhältst du die Messwerte zu den Schwarz-Weiß-Aufnahmen.
+
 ## [1.0.2] - 2026-12-12
 
 ### Verbessert
