@@ -77,6 +77,38 @@ def composite_pair(width, height, box, fg_rgba_fn):
 
 
 class ToolsTests(unittest.TestCase):
+    def test_skycode_bundle(self):
+        import skycode_bundle as sc
+        series = 'skycode-20261215-9'
+        roles = ('clean', 'measurement', 'black', 'white')
+        profile = {
+            'profileId': 'actions.modular', 'previewScale': 1,
+            'skycode': {'id': series, 'images': [{'id': f'{series}-{r}', 'role': r} for r in roles]},
+            'screenResolution': {'width': 12, 'height': 8},
+            'previewOriginPx': {'x': 0, 'y': 0},
+            'reference': {'pixelRange': dict(left=1, right=11, top=1, bottom=7, width=10, height=6)},
+            'regions': [
+                {'id': 'leftGryphon', 'module': 'left', 'pixelRange': dict(left=1, top=1, right=5, bottom=7)},
+                {'id': 'main1', 'module': 'main', 'pixelRange': dict(left=5, top=1, right=11, bottom=7)},
+            ]
+        }
+        def shape(x, y):
+            return (100, 50, 20, float(y < (4 if x < 4 else 5)))
+        black, white = composite_pair(12, 8, (1, 1, 11, 7), shape)
+        paths = {r: self.dir / (r + '.png') for r in roles}
+        for r in roles:
+            write_png(paths[r], 12, 8, white if r in ('white', 'measurement') else black)
+        path = sc.bundle(profile, paths, self.dir)
+        report = json.loads((path / 'report.json').read_text(encoding='utf-8'))
+        self.assertEqual(report['gryphonBottomDeltaPx']['left'], -1)
+        self.assertEqual(len(report['images']), 4)
+        with self.assertRaises(FileExistsError):
+            sc.bundle(profile, paths, self.dir)
+        with self.assertRaises(ValueError):
+            sc.bundle(dict(profile, stale=True), paths, self.dir)
+        with self.assertRaises(ValueError):
+            sc.bundle(dict(profile, skycode={'id': '../bad'}), paths, self.dir)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

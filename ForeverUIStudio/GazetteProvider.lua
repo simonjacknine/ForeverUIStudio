@@ -191,6 +191,41 @@ if language == "deDE" then
             ["id"] = 6,
             ["version"] = "1.1.0",
         },
+        {
+            ["changes"] = {
+                {
+                    ["text"] = "Suche mit deutschen oder englischen Begriffen und durchsuche die Treffer hierarchisch. Die Ladehilfe erklärt, welches Spielfenster du öffnen musst und wie du zum ausgewählten Unterelement zurückkehrst.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Mit Messfläche fixieren bleiben Messpunkte beim Ein- und Ausblenden der Seitenleisten an ihrer Position.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Übernimm ein Element, eine ausgewählte Teilregion oder alle sichtbaren Elemente vom Inspektor in den Designer. Die gesamte Übernahme lässt sich in einem Schritt rückgängig machen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Speichere beide Arbeitsbereiche als benanntes Projekt. Beim Laden erhältst du Layout, Auswahl, Kamera, Hilfslinien und Ansichtseinstellungen zurück. Du kannst zum vorherigen Arbeitsstand zurückkehren.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Der Designer prüft Layouts automatisch bei 1080p, 1440p und 4K. Ein Klick auf eine Warnung wählt die betroffene Ebene aus. Markiere Schutzflächen, um unerwünschte Überlappungen zu erkennen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Starte den Skycode-Referenzassistenten manuell mit /foreverui skycode. Er nimmt vier Bilder auf und exportiert die zugehörigen Messwerte als JSON. Mit tools/skycode_bundle.py aus dem Repository führst du die Dateien offline zusammen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Der Inspektor zeigt Grün erst nach erfolgreicher Messung. Scheitert die nächste Erfassung, kennzeichnet er die letzten erfolgreichen Messwerte in der Vorschau, in gespeicherten Momentaufnahmen und im JSON-Export als Veraltet.",
+                    ["type"] = "fixed",
+                },
+            },
+            ["date"] = "2026-12-15",
+            ["id"] = 7,
+            ["version"] = "1.2.0",
+        },
     }
 else
     profile = {
@@ -369,6 +404,41 @@ else
             ["date"] = "2026-12-14",
             ["id"] = 6,
             ["version"] = "1.1.0",
+        },
+        {
+            ["changes"] = {
+                {
+                    ["text"] = "Search with German or English terms and browse matching frames in a hierarchy. Guided loading explains which in-game window to open and how to return to the selected control.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Turn on Fixed canvas to keep measurements in place when you show or hide the sidebars.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Send one element, a selected region or all visible elements from the Inspector to the designer. Undo the whole transfer in one step.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Save both workspaces as a named project. Loading a project restores the layout, selection, camera, guides and view settings. You can return to the previous workspace.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "The designer checks layouts at 1080p, 1440p and 4K. Select a warning to locate the affected layer. Mark reserved areas to catch unwanted overlaps.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Start the Skycode reference assistant manually with /foreverui skycode. It captures four images and exports the matching measurements as JSON. Use tools/skycode_bundle.py from the repository to combine the files offline.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "The Inspector shows green only after a successful measurement. If the next capture fails, the last successful measurement is marked Stale in the preview, saved snapshots and JSON exports.",
+                    ["type"] = "fixed",
+                },
+            },
+            ["date"] = "2026-12-15",
+            ["id"] = 7,
+            ["version"] = "1.2.0",
         },
     }
 end

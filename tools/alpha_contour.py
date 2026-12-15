@@ -296,6 +296,8 @@ def enrich_profile(profile, black_path, white_path, offset_x=None, offset_y=None
         return profile
 
     ref = profile.get('reference') or {}
+    if profile.get('stale'):
+        return reject('Veraltete Messung. Bitte neu vermessen.')
     if profile.get('camera'):
         return reject('Für ein Alpha-Paar zuerst die Ansicht zurücksetzen')
     if profile.get('clipped'):

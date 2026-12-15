@@ -1,3 +1,18 @@
+## [1.2.0] - 2026-12-15
+
+### Added
+
+- Search with German or English terms and browse matching frames in a hierarchy. Guided loading explains which in-game window to open and how to return to the selected control.
+- Turn on **Fixed canvas** to keep measurements in place when you show or hide the sidebars.
+- Send one element, a selected region or all visible elements from the Inspector to the designer. Undo the whole transfer in one step.
+- Save both workspaces as a named project. Loading a project restores the layout, selection, camera, guides and view settings. You can return to the previous workspace.
+- The designer checks layouts at 1080p, 1440p and 4K. Select a warning to locate the affected layer. Mark reserved areas to catch unwanted overlaps.
+- Start the Skycode reference assistant manually with `/foreverui skycode`. It captures four images and exports the matching measurements as JSON. Use `tools/skycode_bundle.py` from the repository to combine the files offline.
+
+### Fixed
+
+- The Inspector shows green only after a successful measurement. If the next capture fails, the last successful measurement is marked **Stale** in the preview, saved snapshots and JSON exports.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

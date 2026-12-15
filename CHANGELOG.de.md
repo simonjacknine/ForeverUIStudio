@@ -1,3 +1,18 @@
+## [1.2.0] - 2026-12-15
+
+### Neu
+
+- Suche mit deutschen oder englischen Begriffen und durchsuche die Treffer hierarchisch. Die Ladehilfe erklärt, welches Spielfenster du öffnen musst und wie du zum ausgewählten Unterelement zurückkehrst.
+- Mit **Messfläche fixieren** bleiben Messpunkte beim Ein- und Ausblenden der Seitenleisten an ihrer Position.
+- Übernimm ein Element, eine ausgewählte Teilregion oder alle sichtbaren Elemente vom Inspektor in den Designer. Die gesamte Übernahme lässt sich in einem Schritt rückgängig machen.
+- Speichere beide Arbeitsbereiche als benanntes Projekt. Beim Laden erhältst du Layout, Auswahl, Kamera, Hilfslinien und Ansichtseinstellungen zurück. Du kannst zum vorherigen Arbeitsstand zurückkehren.
+- Der Designer prüft Layouts automatisch bei 1080p, 1440p und 4K. Ein Klick auf eine Warnung wählt die betroffene Ebene aus. Markiere Schutzflächen, um unerwünschte Überlappungen zu erkennen.
+- Starte den Skycode-Referenzassistenten manuell mit `/foreverui skycode`. Er nimmt vier Bilder auf und exportiert die zugehörigen Messwerte als JSON. Mit `tools/skycode_bundle.py` aus dem Repository führst du die Dateien offline zusammen.
+
+### Behoben
+
+- Der Inspektor zeigt Grün erst nach erfolgreicher Messung. Scheitert die nächste Erfassung, kennzeichnet er die letzten erfolgreichen Messwerte in der Vorschau, in gespeicherten Momentaufnahmen und im JSON-Export als **Veraltet**.
+
 ## [1.1.0] - 2026-12-14
 
 ### Neu

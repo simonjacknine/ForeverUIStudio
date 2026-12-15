@@ -181,8 +181,11 @@ function I.diffPanel(ui,parent)
     end
     compare=function()
         rows,selected,offset,diff={},nil,0,nil
-        selectors[1]:SetText("A   "..(items[1] or "–"))
-        selectors[2]:SetText("B   "..(items[2] or "–"))
+        for i,letter in ipairs({"A","B"}) do
+            local ok,p=pcall(measurement,i)
+            local warning=ok and type(p)=="table" and p.stale and ("["..L("Stale").."] ") or ""
+            selectors[i]:SetText(letter.."   "..warning..(items[i] or "–"))
+        end
         if not items[2] or items[1]==items[2] then
             note:SetText(L("Choose two different profiles. Save a snapshot to keep a second measurement."))
         else

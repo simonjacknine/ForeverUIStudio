@@ -7,13 +7,15 @@ S.inspection=I
 I.colors={
     ready={.19,.87,.68}, partial={1,.72,.23}, blocked={1,.39,.33},
     pending={.54,.72,.94}, muted={.51,.60,.68},
+    unchecked={.65,.70,.78}, stale={1,.53,.2},
 }
 I.filters={
     {label=L("Any availability")}, {key="ready",label=L("Available")},
     {key="partial",label=L("Incomplete")}, {key="blocked",label=L("Blocked")},
     {key="pending",label=L("Needs action")},
+    {key="unchecked",label=L("Unchecked")},{key="stale",label=L("Stale")},
 }
-local labels={ready=L("Available"),partial=L("Incomplete"),blocked=L("Blocked"),
+local labels={ready=L("Available"),partial=L("Incomplete"),blocked=L("Blocked"),stale=L("Stale"),unchecked=L("Unchecked"),
     pending=L("Needs action"),muted=L("Hidden")}
 function I.badge(status)
     local c=I.colors[status]
@@ -21,18 +23,19 @@ function I.badge(status)
 end
 function I.sceneStatus(scene)
     if not scene then return "pending" end
-    if scene.stale then return "blocked" end
+    if scene.stale then return "stale" end
     if scene.partial or scene.sample.hidden or scene.sample.geometrySource then return "partial" end
     return "ready"
 end
 function I.status(item,failed,unavailable)
     if not item.catalog then
-        return "preview",unavailable or L("Unverified"),unavailable and "blocked" or "ready"
+        return "preview",unavailable or L("Unverified"),unavailable and "blocked" or "unchecked"
     end
     local action,status=S.catalogAction(item,failed)
-    local key="ready"
+    local key="unchecked"
     if action=="blocked" then key="blocked"
     elseif action~="preview" or item.captureFailed then key="pending"
+    elseif status==L("Ready") then key="ready"
     elseif status==L("Incomplete") or status==L("Layout only") then key="partial" end
     return action,status,key
 end

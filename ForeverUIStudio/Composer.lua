@@ -11,7 +11,7 @@ function Stage:document()
         d.nodes[i]={id=n.id,label=n.label,zIndex=i,source={itemId=src.itemId,variantId=src.variantId,
             frameName=src.frameName,subElement=src.subElement,
             modules=src.modules and S.copyActionModules(src.modules)},group=n.group,
-            nativeSizeUI={width=n.nativeWidth,height=n.nativeHeight},
+            nativeSizeUI={width=n.nativeWidth,height=n.nativeHeight},reserved=n.reserved,
             scale=n.scale,alpha=n.alpha,visible=n.visible,hiddenParts=S.array({unpack(n.hiddenParts)}),
             anchor={point=n.anchor.point,targetNode=n.anchor.targetNode,targetPart=n.anchor.targetPart,
                 relativePoint=n.anchor.relativePoint,dx=n.anchor.dx,dy=n.anchor.dy}}

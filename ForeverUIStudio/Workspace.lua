@@ -12,12 +12,12 @@ local shortcuts={
     {"zoomIn",L("Zoom in"),"CTRL-="}, {"zoomOut",L("Zoom out"),"CTRL--"},
     {"vertical",L("Vertical guide"),"ALT-V"}, {"horizontal",L("Horizontal guide"),"ALT-H"},
 }
-function W.options()
+function W.options(fromProject)
     local db=S.storage.db()
-    local raw=type(db.workspace)=="table" and db.workspace or {}
+    local raw=fromProject or type(db.workspace)=="table" and db.workspace or {}
     local cfg={left=number(raw.left,284,224,398),right=number(raw.right,226,210,520),
         tolerance=math.floor(number(raw.tolerance,0,0,9999)),compact=raw.compact==true,
-        live=raw.live~=false,folded={},guides={},bindings={}}
+        live=raw.live~=false,fixed=raw.fixed==true,folded={},guides={},bindings={}}
     if type(raw.guides)=="table" then
         for _,g in ipairs(raw.guides) do
             if type(g)=="table" and (g.axis=="x" or g.axis=="y") and G.number(g.pos) then
@@ -39,7 +39,7 @@ function W.options()
     if not cfg.bindings.toggle then
         for _,a in ipairs(shortcuts) do cfg.bindings[a[1]]=a[3] end
     end
-    db.workspace=cfg
+    if not fromProject then db.workspace=cfg end
     return cfg
 end
 
@@ -131,7 +131,7 @@ function W.groups(ui,scroll,root,width,name)
             prev.height=math.max(1,height)
             prev.body:SetHeight(prev.height)
         end
-        if not title then layout() return end
+        if not title then root.layout=layout layout() return end
         local g={id=name..(#groups+1),title=title}
         groups[#groups+1]=g
         g.header=ui.button(root,"",width,0,0,function()

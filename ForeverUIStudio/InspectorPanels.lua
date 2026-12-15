@@ -68,7 +68,8 @@ function I.preview(ui,controls,side)
                     local w,h=(box.right-box.left)/unit,(box.bottom-box.top)/unit
                     copy.root:SetScale(math.min(1,212/w,90/h))
                     copy:center()
-                    status=(copy.partial and L("Incomplete") or copy.sample.hidden and L("Layout only") or L("Available"))
+                    status=(copy.partial and L("Incomplete") or (copy.sample.hidden or copy.sample.geometrySource)
+                        and L("Layout only") or L("Available"))
                     key=I.sceneStatus(copy)
                     status=status..("  ·  %.0f × %.0f UI"):format(w,h)
                 end)
@@ -79,7 +80,7 @@ function I.preview(ui,controls,side)
                 end
             end
             if not self.current or not self.current.root:IsShown() then
-                unavailable:SetText(status)
+                unavailable:SetText(action=="original" and S.guide(item) or status)
                 unavailable:Show()
                 status=item.addon or item.label
             end

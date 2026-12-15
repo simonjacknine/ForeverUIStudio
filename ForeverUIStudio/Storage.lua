@@ -24,6 +24,7 @@ local function timestamp()
     return "unknown"
 end
 
+Store.timestamp=timestamp
 function Store.db()
     return ensureDB()
 end
@@ -87,6 +88,8 @@ function Store.saveProfile(profile)
         nativeFrame = profile.nativeFrame,
         verification = profile.verification,
         savedAt = timestamp(),
+        stale = profile.stale,
+        capturedAt = profile.capturedAt,
         client = profile.client,
         widthUI = profile.widthUI,
         heightUI = profile.heightUI,
@@ -100,6 +103,7 @@ end
 
 function Store.recordAlphaPair(profile)
     assert(type(profile) == "table" and profile.profileId, L("Invalid profile for alpha pair"))
+    assert(not profile.stale,L("Stale"))
     local db = ensureDB()
     local entry = Store.saveProfile(profile)
     local record = {
