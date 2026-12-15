@@ -359,6 +359,7 @@ local function appendNode(self, opts, history)
         id = id,
         label = label,
         group = opts.group,
+        reserved = opts.reserved or nil,
         source = {
             kind = opts.frameName and "custom" or "catalog",
             itemId = opts.itemId,
@@ -682,7 +683,8 @@ function Stage:overlayData()
     local view = G.rect(self.canvas)
     local _, _, factor = G.screen()
     if not view or not factor then return nil end
-    factor=factor/(self.canvas.cameraZoom or 1)
+    if self.canvas.simulation then factor=self.canvas.simulation.height/768 end
+    factor=factor/self.canvas:GetScale()
     local out = {
         baseUnitToPixels = factor,
         selectedId = self.selectedId,
@@ -735,8 +737,9 @@ end
 function Stage:serialize()
     local view = G.rect(self.canvas)
     local sw, sh, factor = G.screen()
-    local baseFactor = factor
-    if factor then factor=factor/(self.canvas.cameraZoom or 1) end
+    local simulation=self.canvas.simulation
+    local baseFactor = simulation and simulation.height/768 or factor
+    if baseFactor then factor=baseFactor/self.canvas:GetScale() end
     local version, build, _, interface = GetBuildInfo()
     local ordered = self:topologicalOrder()
 
@@ -777,6 +780,7 @@ function Stage:serialize()
             id = node.id,
             label = node.label,
             group = node.group,
+            reserved = node.reserved,
             zIndex = node.zIndex or idx,
             source = {
                 kind = node.source.kind,
@@ -821,6 +825,7 @@ function Stage:serialize()
         schemaVersion = 1,
         type = "ForeverUIStudioDesign",
         designName = self.name or L("Untitled layout"),
+        simulation = simulation and {width=simulation.width,height=simulation.height,mode=simulation.label} or nil,
         client = {version = version, build = build, interface = interface},
         screenResolution = (G.number(sw) and G.number(sh)) and {width = sw, height = sh} or S.unavailable("Pixelkalibrierung"),
         baseUnitToPixels = baseFactor or S.unavailable("Pixelkalibrierung"),
@@ -930,6 +935,7 @@ local function assemble(self, data, history)
             id = spec.id,
             label = spec.label,
             group = spec.group,
+            reserved = spec.reserved==true,
             itemId = src.itemId,
             variantId = src.variantId,
             modules = src.modules,

@@ -73,6 +73,7 @@ function S.profile(scene,canvas,target)
         return a
     end
     local p={schemaVersion=1,profileId=scene.item.id.."."..scene.variant.id,
+        capturedAt=scene.capturedAt,stale=scene.stale or nil,staleReason=scene.staleReason,
         verification="Nicht verifiziert",alphaContour={status="Nicht verifiziert",method="Nativer Screenshot erforderlich"},
         client=client,sources=scene.variant.sources or scene.item.sources,
         nativeFrame=scene.native or scene.item.native,templates=scene.item.templates[1] and scene.item.templates or unavailable("Kein virtuelles Template für diese Region"),variant=scene.variant.exportLabel or scene.variant.label,

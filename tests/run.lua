@@ -502,7 +502,7 @@ api.flush()
 assert(win:IsShown() and ruler:IsShown(),"Ausgewählter Frame aus Picker muss im Studio geöffnet werden")
 
 -- Return to PlayerFrame for combat, retry, build-warning and interface-lock tests.
-api.click("[x] PlayerFrame  ·  Nicht verifiziert")
+api.click("[x] PlayerFrame  ·  Messbar")
 api.combat=true
 win.scripts.OnEvent(win,"PLAYER_REGEN_DISABLED")
 assert(not ruler:IsShown() and not border.parent:IsShown())
@@ -521,10 +521,10 @@ assert(ruler:IsShown(),"Neu vermessen muss nach behobenem Ressourcenfehler wiede
 
 -- Unknown Forever 1.60.1 build remains usable with warning; wrong interface hard-blocks.
 api.build="99999"
-api.click("[x] PlayerFrame  ·  Nicht verifiziert")
+api.click("[x] PlayerFrame  ·  Messbar")
 assert(ruler:IsShown(),"Unbekannter Forever-Build darf nicht hart sperren")
 api.interface=15000
-api.click("› PlayerFrame  ·  Nicht verifiziert")
+api.click("› PlayerFrame  ·  Messbar")
 assert(not ruler:IsShown(),"Falsche Interface-Version muss hart sperren")
 api.interface=16001
 api.build="71139"
@@ -776,7 +776,7 @@ do
     methods.IsObjectLoaded=function(self) return self.file~=5678 end
     stock:Show()
     searchFor("MerchantFrame")
-    local retry=api.findButton("[x] Händler  ·  Erneut prüfen")
+    local retry=api.findButton("[x] Händler  ·  Veraltet · Erneut prüfen")
     retry.scripts.OnClick(retry)
     assert(S.storage.db().settings.itemId==professions.id)
     searchFor("CharacterFrame")

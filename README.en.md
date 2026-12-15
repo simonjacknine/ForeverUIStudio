@@ -1,12 +1,25 @@
-# Forever UI Studio 1.1.0
+# Forever UI Studio 1.2.0
 
 [Deutsch](README.md) · [Patch notes](CHANGELOG.md)
 
 Forever UI Studio is a standalone development addon for **WoW Forever 1.60.1**. Inspect live frames, try fixed example states, build layouts and export measurements for Skycoat.
 
+## New in 1.2.0
+
+- Search by English or German synonyms, combine terms and use **Hierarchy** to navigate matching paths. **Flat list** returns to the technical results. A green status requires a successful measurement. **Stale** remains visible in snapshots and exported profiles until a fresh live capture succeeds. **Open original** gives instructions for context-dependent windows. Keep the requested control open and return to Studio to retry that path.
+- **View > Fixed canvas** keeps the native measurement area stable beneath the panels. **To designer** transfers a whole element, a visible region or all visible elements in one undoable step. **Projects** saves both workspaces under one name, including settings, selection and layout. Sources are resolved locally again on load. The previous workspace can be restored.
+- The designer automatically checks the layout at 1080p, 1440p and 4K. **Check resolutions** opens the report in either mode. Select a warning to focus its layer. Use **Reserved area** to flag unwanted overlaps. These checks project the bounds at the current UI scale.
+- Only **`/foreverui skycode`** starts the reference assistant. Select a visible native source or modular action bar at 100% and native resolution. Use lossless screenshots. **Start series** records a clean image, measurement, black background and white background in that order. Esc cancels the series. Copy the reference JSON or use the SavedVariables file after a UI reload. WoW stores the images separately.
+
+```powershell
+python tools/skycode_bundle.py reference.json --clean 01.tga --measurement 02.tga --black 03.tga --white 04.tga --out out
+```
+
+The tool creates an ID-specific folder with images, profile, alpha analysis and report. Add `--native original.tga --origin X Y` to compare against a separate native image with a known top-left origin.
+
 ## Getting started
 
-1. Download [ForeverUIStudio-1.1.0.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.1.0/ForeverUIStudio-1.1.0.zip). Extract it into the Forever installation's `Interface/AddOns` folder. Check that the manifest is at `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc`.
+1. Download [ForeverUIStudio-1.2.0.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.2.0/ForeverUIStudio-1.2.0.zip). Extract it into the Forever installation's `Interface/AddOns` folder. Check that the manifest is at `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc`.
 2. Enable the addon and type `/foreverui`. A German client selects German. All other clients use English. The Studio keeps text captured from the game, technical frame names and your custom names as supplied.
 3. Choose a sample from the library. The six categories cover player and target frames, the minimap, quest tracker, action bars, experience and reputation. Use **Full native view** to inspect what the client currently shows.
 
@@ -26,7 +39,7 @@ The first `/foreverui` after login or `/reload` opens the Inspector. Use `/forev
 
 A translucent **Studio · Esc** button remains available when the controls are hidden. The Studio pauses previews and keyboard shortcuts in combat. It leaves your key bindings intact.
 
-## Workspace in 1.1.0
+## Workspace
 
 | Control | Action |
 | --- | --- |

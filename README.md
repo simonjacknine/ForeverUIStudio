@@ -4,11 +4,40 @@
 
 Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt UI-Elemente aus dem lokalen Spielclient, bietet feste Beispielzustände für sechs HUD-Elemente und exportiert die gemessene Geometrie für Skycoat.
 
-## Installation und Bedienung · 1.1.0
+## Neu in 1.2.0
+
+Im **Inspektor** findet die Suche auch `Erfolgssuche`, `Haendler`, `Spieler` und Kombinationen wie `Erfolge Suchergebnisse`. **Hierarchie** gruppiert die Treffer nach Frame-Pfad. Ein Klick öffnet den Zweig, **Dieses Element** wählt den übergeordneten Frame, sofern er selbst ein Treffer ist. Über **Flache Liste** wechselst du zurück. Suche und Navigation laden keine Blizzard-Fenster.
+
+Grün kennzeichnet eine erfolgreiche Messung. **Nur Layout** und **Unvollständig** weisen auf Einschränkungen hin. **Veraltet** zeigt die letzte erfolgreiche Kopie mit Erfassungszeit, wenn das erneute Auslesen scheitert. Diese Warnung bleibt in einer gespeicherten Momentaufnahme und im JSON erhalten. Die Live-Ansicht wird bei der nächsten erfolgreichen Messung wieder aktuell.
+
+**Vorschau laden** lädt das benötigte Modul. **Original öffnen** führt zum passenden Spielfenster oder erklärt die nötige Interaktion. Für die Ergebnisliste der Erfolge öffnest du eine Suche mit mehr als fünf Treffern und wählst alle Ergebnisse. Lass die Liste geöffnet und klicke **Zurück ins Studio**. Das Studio prüft den ausgewählten Unterbereich erneut. **Übergeordnet** wechselt bei Bedarf ausdrücklich zum verfügbaren Eltern-Frame.
+
+### Entwurf und Projekte
+
+- **Ansicht > Messfläche fixieren** legt die native Messfläche über die ganze Spielfläche. Die Seitenleisten liegen darüber. Ein- und Ausblenden verschiebt keine Messpunkte. Der Schalter ist anfangs aus.
+- **In Design übernehmen** überträgt das aktuelle Element, die gewählte sichtbare Teilregion oder alle sichtbaren Elemente samt Position, Skalierung und Modulwahl. Eine gemeinsame Übernahme lässt sich mit einem Schritt rückgängig machen.
+- **Projekte** speichert einen benannten Arbeitsstand mit beiden Modi, aktiven Elementen, Sichtbarkeit, Sperren, Entwurf, Auswahl, Kamera, Hilfslinien, Suche, Transparenz und Simulation. Überschreiben und Löschen erfordern eine Bestätigung. Nach dem Laden steht der vorherige Arbeitsstand zur Wiederherstellung bereit. Die Spielinhalte werden aus lokalen Quellen neu aufgebaut. Fehlende Quellen werden gemeldet. Die Verfügbarkeit von dynamischen Fenstern hängt weiterhin vom Spielzustand ab.
+- Unter **Ansicht** funktionieren 1080p, 1440p und 4K auch im Designer. Nach Änderungen zeigt dieser automatisch die Ergebnisse für alle drei Größen. **Auflösungen prüfen** öffnet die Details in beiden Modi. Ein Klick auf eine Warnung wählt die betreffende Ebene. Als **Schutzfläche** markierte Ebenen lösen bei Überlappungen eine Warnung aus. Die Prüfung rechnet die aktuellen geometrischen Grenzen und Anker bei gleicher UI-Skala um. Sie ändert keine Grafikeinstellungen.
+
+### Skycode-Referenzassistent
+
+Starte den Assistenten ausschließlich mit **`/foreverui skycode`**. Wähle eine sichtbare native Ansicht oder eine modulare Aktionsleiste. **Native Ansicht vorbereiten** setzt Simulation, Kamera und Vorschaugröße zurück und wählt bei einem Beispiel die native Variante. Unbestätigte Builds sind gekennzeichnet. Bei einer veralteten, unvollständigen oder abgeschnittenen Auswahl bleibt die Serie gesperrt.
+
+**Serie starten** nimmt nacheinander die saubere Vorschau, die Messung mit Anker sowie die Auswahl auf Schwarz und Weiß auf. Esc bricht ab. Für die Alpha-Analyse müssen die Bilder verlustfrei sein, etwa im TGA-Format. Nach vier erfolgreichen Aufnahmen erscheint das JSON mit gemeinsamer ID. Unter **Letzte Referenz als JSON** kannst du es wieder abrufen. Die Bilddateien liegen separat im Screenshot-Ordner von WoW.
+
+Übergib dem Offline-Werkzeug die vier tatsächlichen Dateien in der genannten Reihenfolge. Als Quelle akzeptiert es das kopierte JSON oder nach `/reload` die SavedVariables-Datei `ForeverUIStudio.lua`. Bei mehreren gespeicherten Serien wählt `--series` eine bestimmte ID, sonst gilt die letzte.
+
+```powershell
+python tools/skycode_bundle.py referenz.json --clean 01.tga --measurement 02.tga --black 03.tga --white 04.tga --out out
+```
+
+Der Ordner mit der Aufnahme-ID enthält Originalprofil, Bilder, Alpha-Auswertung und Prüfbericht. Für einen unabhängigen Vergleich mit einem separaten Originalbild ergänze beispielsweise `--native original.tga --origin 120 90` mit der tatsächlichen linken oberen Ecke im Bild. `gryphonBottomDeltaPx` misst den Abstand der sichtbaren Unterkanten in den jeweiligen Bildausschnitten zur Hauptleiste. Negative Werte bedeuten höher liegende Greifen. Überlagernde Elemente können den Wert beeinflussen.
+
+## Installation und Bedienung · 1.2.0
 
 Das Studio verwendet auf einem deutschen WoW-Client automatisch Deutsch. Bei allen anderen Spielsprachen und bei fehlender Spracherkennung ist Englisch die Standardsprache. Texte aus dem laufenden Spiel, technische Frame-Namen und eigene Layoutnamen bleiben erhalten. Die Beschriftungen im JSON-Profilformat der Version 1 bleiben für bestehende Werkzeuge kompatibel.
 
-Entpacke [ForeverUIStudio-1.1.0.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.1.0/ForeverUIStudio-1.1.0.zip) unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
+Entpacke [ForeverUIStudio-1.2.0.zip](https://github.com/simonjacknine/ForeverUIStudio/releases/download/v1.2.0/ForeverUIStudio-1.2.0.zip) unter `Interface/AddOns` der Forever-Installation. Die Datei `Interface/AddOns/ForeverUIStudio/ForeverUIStudio.toc` muss dort direkt erreichbar sein. Aktiviere das Addon und öffne es mit `/foreverui`. Ein vorhandenes 0.2.0-Profil behält die Auswahl der nativen Ansicht.
 
 Beim ersten Öffnen nach dem Anmelden oder `/reload` startet das Studio im Inspektor. Mit `/foreverui design` kannst du direkt im Design-Modus starten. Innerhalb derselben Sitzung bleibt der zuletzt gewählte Modus erhalten.
 
@@ -24,7 +53,7 @@ Beim ersten Öffnen nach dem Anmelden oder `/reload` startet das Studio im Inspe
 
 Das Studio verändert keine gespeicherten Tastenbelegungen. Im Kampf pausieren die Vorschau und die Studio-Kürzel. Die untere Aktionsleiste enthält **Bibliothek**, **Details**, **Hilfe**, **GUI · F8**, Aufnahme und Export. Beide Seitenleisten sind einklappbar. Das Raster passt seinen Kontrast an die Hintergrundfarbe an. Wähle eine Farbfläche oder bestätige einen RGB-Hexwert mit Enter.
 
-### Arbeitsfläche in 1.1.0
+### Arbeitsfläche
 
 | Bedienung | Wirkung |
 | --- | --- |

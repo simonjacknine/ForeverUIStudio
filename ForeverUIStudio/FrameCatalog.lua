@@ -120,6 +120,18 @@ function S.resolveCatalogFrame(item,load)
 end
 
 -- Follow the live hierarchy so a selected control can open its owning window or tab.
+function S.catalogParent(item)
+    local path=item.native
+    while path do
+        path=path:match("^(.+)%.[^.]+$")
+        if path and index[path] then
+            local parent=S.items[index[path]]
+            local ok,frame=pcall(S.resolveCatalogFrame,parent,false)
+            if ok and frame then return index[path] end
+        end
+    end
+end
+
 function S.openCatalogOriginal(item)
     local frame=S.resolveCatalogFrame(item,true)
     local owner=frame
@@ -160,8 +172,12 @@ end
 
 -- Probe just the current page. Loading a module and opening a Blizzard
 -- window are separate, explicit actions, neither is a selection.
+local checked=setmetatable({},{__mode="v"})
 local function inspectRow(item,failed)
     local obj=S.resolveCatalogFrame(item,false)
+    if item.previewStatus and (obj~=checked[item] or not obj and not item.captureFailed) then
+        item.previewStatus,item.captureFailed,failed=nil,nil,false
+    end
     if obj and obj.IsForbidden and obj:IsForbidden() then return "blocked",L("Protected") end
     if failed and item.previewStatus==L("Protected") then return "blocked",L("Protected") end
     if not obj and canLoad(item) then
@@ -176,6 +192,9 @@ local function inspectRow(item,failed)
         return "blocked",obj and L("No readable content") or L("Needs game state")
     end
     if item.captureFailed then return "preview",L("Retry preview") end
+    if item.previewStatus==L("Ready") and (not obj:IsVisible() or not S.geometry.rect(obj)) then
+        item.previewStatus=nil
+    end
     return "preview",S.previewStatus(item)
 end
 
@@ -189,6 +208,8 @@ end
 local function captureCatalog(scene)
     local item=scene.item
     local ok,err=pcall(S.captureOriginal,scene)
+    local resolved,obj=pcall(S.resolveCatalogFrame,item,false)
+    checked[item]=resolved and obj or nil
     if ok then
         item.captureFailed=nil
         if scene.partial then item.previewStatus=L("Incomplete")
@@ -211,13 +232,40 @@ local function fold(text)
     return (text:gsub("[A-Z]+",string.lower):gsub("\195[\132\150\156]",umlauts))
 end
 
+local aliases={
+    PlayerFrame="spieler spielerfenster player health leben mana",
+    TargetFrame="ziel zielrahmen target", FocusFrame="fokus", PetFrame="begleiter tier",
+    AchievementFrame="erfolge achievements", MerchantFrame="haendler vendor verkaeufer merchant",
+    ProfessionsFrame="berufe handwerk rezepte crafting professions", CharacterFrame="charakter ausruestung gear",
+    MainActionBar="aktionsleiste hauptleiste actionbar action bar greifen", MultiBarBottomLeft="aktionsleiste 2",
+    MultiBarBottomRight="aktionsleiste 3", MainStatusTrackingBarContainer="erfahrung xp leiste",
+    MinimapCluster="minikarte minimap", Minimap="minikarte", WorldMapFrame="weltkarte world map",
+    PlayerSpellsFrame="talente zauberbuch spells talents", PlayerCastingBarFrame="zauberleiste castbar",
+    ObjectiveTrackerFrame="questziele questverfolgung tracker", QuestFrame="questdialog aufgaben",
+    PartyFrame="gruppe party", CompactRaidFrameContainer="schlachtzug raid",
+    ContainerFrame1="taschen rucksack bags backpack", BagsBar="taschenleiste",
+    MailFrame="briefkasten post mail", AuctionHouseFrame="auktionshaus auction house",
+    SettingsPanel="optionen einstellungen", MicroMenu="mikromenue menue", LootFrame="beute",
+}
+local function normalize(text)
+    return (fold(text):gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss"))
+end
+local function keywords(item)
+    local root=item.native:match("^[^.]+")
+    local terms=aliases[root] or ""
+    if item.native:find("SearchResults",1,true) then
+        terms=terms.." suchergebnisse search results"..(root=="AchievementFrame" and " erfolgssuche" or "")
+    end
+    if item.native:find("ScrollBox",1,true) then terms=terms.." liste scrollbox" end
+    return normalize(item.label.." "..item.native.." "..(item.addon or ""):gsub("^Blizzard_","").." "..(names[root] or "").." "..terms)
+end
 local function makeItem(path,addon,source,runtime)
     local filename=source:match("Interface/AddOns/(.*)") or source
     local item={id="frame."..path,hud=hud[path],label=names[path] or path,native=path,addon=addon,
         runtime=runtime,templates={},opener=openers[path],catalog=true,
         sources={frameXML=sourceBase..filename,files={filename}},
         variants={{id="native",label=L("Measure original"),exportLabel="Original vermessen",capture=captureCatalog,isNative=true}}}
-    item.search=fold(item.label.." "..path.." "..addon:gsub("^Blizzard_",""))
+    item.search=keywords(item)
     return item
 end
 
@@ -324,13 +372,20 @@ function S.searchItems(query,filter)
     local db=library()
     local recent,matches={},{}
     for rank,id in ipairs(db.recent) do recent[id]=rank end
-    query=fold(query or "")
-    local byModule=query:sub(1,9)=="blizzard_"
+    query=normalize(query or ""):match("^%s*(.-)%s*$")
+    local tokens={}
+    for token in query:gmatch("%S+") do tokens[#tokens+1]=token end
     for i,item in ipairs(S.items) do
         local include=filter==1 or (filter==2 and db.favorites[item.id]) or (filter==3 and recent[item.id])
             or (filter==4 and not item.catalog) or (filter==5 and item.catalog) or (filter==6 and item.hud)
-        if include and (query=="" or (item.search or fold(item.label.." "..item.native)):find(query,1,true)
-            or (byModule and item.addon and item.addon:lower():find(query,1,true))) then
+        if include and query~="" then
+            item.search=item.search or keywords(item)
+            for _,token in ipairs(tokens) do
+                if not item.search:find(token,1,true) and not (token:sub(1,9)=="blizzard_" and item.addon
+                    and item.addon:lower():find(token,1,true)) then include=false break end
+            end
+        end
+        if include then
             matches[#matches+1]=i
         end
     end
@@ -341,7 +396,8 @@ function S.searchItems(query,filter)
         -- with names such as ExtraActionButton1.InterruptDisplay.
         for rank,i in ipairs(matches) do
             local item=S.items[i]
-            if item.native:lower()==query or fold(item.label)==query then
+            if normalize(item.native)==query or normalize(item.label)==query or
+                (query=="erfolgssuche" and item.native=="AchievementFrame.SearchResults.ScrollBox") then
                 table.remove(matches,rank)
                 table.insert(matches,1,i)
                 break
@@ -349,4 +405,52 @@ function S.searchItems(query,filter)
         end
     end
     return matches
+end
+
+-- A branch can also have its own selectable frame. Keep that row inside
+-- the branch, and never manufacture a selectable frame for a path prefix.
+function S.libraryRows(matches,parent)
+    local rows,groups={},{}
+    local prefix=parent=="" and "" or parent.."."
+    for _,i in ipairs(matches) do
+        local item=S.items[i]
+        local path=item.native
+        if not item.catalog then
+            if parent=="" then rows[#rows+1]={index=i} end
+        elseif path==parent then
+            table.insert(rows,1,{index=i,title=L("This element")})
+        elseif path:sub(1,#prefix)==prefix then
+            local leaf=path:sub(#prefix+1):match("^[^.]+")
+            local key=prefix..leaf
+            local row=groups[key]
+            if not row then
+                row={title=names[key] or leaf,count=0}
+                groups[key]=row
+                rows[#rows+1]=row
+            end
+            row.count=row.count+1
+            if key~=path then row.branch,row.index=key,nil
+            elseif not row.branch then row.index=i end
+        end
+    end
+    return rows
+end
+
+function S.guide(item)
+    local root=item.native:match("^[^.]+")
+    if item.native:find("^AchievementFrame%.SearchResults") then
+        return L("Achievements > Search. Find more than five matches, then click All results. Leave the list open.")
+    end
+    local tips={
+        AchievementFrame=L("Open Achievements and select the matching category."),
+        MerchantFrame=L("Talk to a merchant and leave the shop open."),
+        ProfessionsFrame=L("Open Professions, choose a learned profession and select a recipe."),
+        QuestFrame=L("Talk to a quest giver and leave the quest dialog open."),
+        GossipFrame=L("Talk to an NPC and leave the conversation open."),
+        BankFrame=L("Visit a banker and open your bank."),
+        AuctionHouseFrame=L("Talk to an auctioneer and leave the auction house open."),
+        MailFrame=L("Open a mailbox and leave the mail window open."),
+        MainActionBar=L("Show the main action bar. Check the enabled modules under Action Bars."),
+    }
+    return tips[root] or L("Open %s in game and keep the requested control visible."):format(names[root] or root)
 end
