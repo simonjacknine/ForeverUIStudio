@@ -1,4 +1,5 @@
 """Offline unit tests for extract_savedvariables.py and alpha_contour.py."""
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -42,6 +43,13 @@ def write_png(path, width, height, rgb_rows, filter_type=0):
     ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
     data = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw))) + chunk(b'IEND', b'')
     Path(path).write_bytes(data)
+
+
+def add_test_metadata(path):
+    data = b'tEXtAuthor\x00CANARY_ONLY_243'
+    chunk = struct.pack('>I', len(data)-4) + data + struct.pack('>I', zlib.crc32(data))
+    src = path.read_bytes()
+    path.write_bytes(src[:33] + chunk + src[33:] + b'PRIVATE_TRAILER')
 
 
 def write_tga(path, width, height, rgb_rows, top_origin=False):
@@ -108,6 +116,52 @@ class ToolsTests(unittest.TestCase):
             sc.bundle(dict(profile, stale=True), paths, self.dir)
         with self.assertRaises(ValueError):
             sc.bundle(dict(profile, skycode={'id': '../bad'}), paths, self.dir)
+
+        # A local bundle retains full measurements, but never copies input metadata.
+        profile.update(client={'build': '71346', 'interface': 16001}, globalUIScale=1)
+        profile['sample'] = {'hotkeys': {'mainSlot1': 'TESTKEY_267'}}
+        native = self.dir / 'private-original.png'
+        write_png(native, 12, 8, white)
+        for src in [*paths.values(), native]:
+            add_test_metadata(src)
+        originals = {p: p.read_bytes() for p in [*paths.values(), native]}
+        result = sc.bundle(profile, paths, self.dir / 'converted', native=native, origin=(1, 1))
+        report = json.loads((result / 'report.json').read_text(encoding='utf-8'))
+        for key, src in {**paths, 'native': native}.items():
+            dest = result / ('native.png' if key == 'native' else f'{series}-{key}.png')
+            self.assertEqual(ac.load_rgb(src), ac.load_rgb(dest))
+            self.assertEqual(src.read_bytes(), originals[src])
+            self.assertNotIn(b'CANARY_ONLY_243', dest.read_bytes())
+            self.assertNotIn(b'PRIVATE_TRAILER', dest.read_bytes())
+            digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+            if key == 'native':
+                self.assertEqual(report['nativeComparison']['sha256']['native'], digest)
+            else:
+                self.assertEqual(report['images'][key]['sha256'], digest)
+        for path in result.glob('*.json'):
+            data = path.read_text(encoding='utf-8')
+            self.assertNotIn('private-original', data)
+            self.assertNotIn(str(self.dir), data)
+            self.assertEqual('TESTKEY_267' in data, path.stem != 'report')
+
+    def test_skycode_tga_bmp_and_transparency(self):
+        import skycode_bundle as sc
+        screen = {'width': 2, 'height': 1}
+        tga, bmp = self.dir/'src.tga', self.dir/'src.bmp'
+        write_tga(tga, 2, 1, [[(7, 8, 9), (1, 2, 3)]])
+        header = struct.pack('<2sIHHI', b'BM', 62, 0, 0, 54)
+        dib = struct.pack('<IiiHHIIiiII', 40, 2, 1, 1, 24, 0, 8, 0, 0, 0, 0)
+        bmp.write_bytes(header + dib + bytes([9, 8, 7, 3, 2, 1, 0, 0]))
+        for src in (tga, bmp):
+            src.write_bytes(src.read_bytes()+b'PRIVATE_TRAILER')
+            dest = src.with_suffix(src.suffix+'.png')
+            sc.write_capture(src, dest, screen)
+            self.assertEqual(ac.load_rgb(src), ac.load_rgb(dest))
+            self.assertNotIn(b'PRIVATE_TRAILER', dest.read_bytes())
+        tga.write_bytes(tga.read_bytes()[:16] + bytes([32, 8, 9, 8, 7, 0, 3, 2, 1, 255]))
+        with self.assertRaisesRegex(ValueError, 'Transparent'):
+            sc.write_capture(tga, self.dir/'unsafe.png', screen)
+        self.assertFalse((self.dir/'unsafe.png').exists())
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

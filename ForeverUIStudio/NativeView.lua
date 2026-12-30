@@ -34,12 +34,12 @@ local function readObject(o)
     if public(o:IsForbidden()) then error(L("Region is restricted"),0) end
 end
 
-local function nativeChild(o,includeHidden)
+local function nativeChild(o,includeHidden,includeBBF)
     readObject(o)
     if not includeHidden and not public(o:IsShown()) then return false end
     local location=o.GetSourceLocation and public(o:GetSourceLocation()) or ""
     local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
-    return not addon or addon:match("^Blizzard_")
+    return not addon or addon:match("^Blizzard_") or (includeBBF and addon=="BetterBlizzFrames")
 end
 
 local function visibleLayer(o,frame)
@@ -310,6 +310,7 @@ local function capture(s)
     local customObj=s.variant and s.variant.customFrameObj
     local customTarget=s.variant and s.variant.customTarget
     local name=customTarget or roots[s.item.id] or s.item.native
+    local bbfUnit=s.item.bbfUnit
     local sources,missing,original
     if s.variant.compareModules then
         sources,missing,name=moduleRoots(s.variant.compareModules,s.variant.tracking)
@@ -358,6 +359,7 @@ local function capture(s)
     end
     local function childPath(child,id,n)
         local key=public(child:GetParentKey())
+        if bbfUnit and not key then key=S.bbf.childKey(child) end
         if not key or key=="" then key=public(child:GetName()) or (child:GetObjectType()..n) end
         return uniqueId(id.."."..tostring(key))
     end
@@ -367,7 +369,7 @@ local function capture(s)
         remember(o,id,parent,false)
         if not o.GetChildren then return end
         local function collect(child,i)
-            if nativeChild(child,true) then hidden(child,childPath(child,id,i),id) end
+            if nativeChild(child,true,bbfUnit) then hidden(child,childPath(child,id,i),id) end
         end
         for i,v in ipairs({o:GetRegions()}) do pcall(collect,v,i) end
         for i,v in ipairs({o:GetChildren()}) do pcall(collect,v,i) end
@@ -491,11 +493,13 @@ local function capture(s)
         elseif kind=="Texture" then
             copy=take("Texture",targetOwner)
             local success,result=pcall(function()
-                if (s.item.id=="player" and id:match("%.PlayerPortrait$")) or (s.item.id=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
-                    SetPortraitTexture(copy,s.item.id)
+                local token=bbfUnit or s.item.id
+                if (token=="player" and id:match("%.PlayerPortrait$")) or (token=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
+                    if bbfUnit and (public(o:GetAtlas()) or public(o:GetTexture())) then return texture(o,copy) end
+                    SetPortraitTexture(copy,token)
                     copy:SetVertexColor(values(o:GetVertexColor()))
-                    local key="portrait:"..s.item.id
-                    s.resources[key]={type="unitPortrait",unit=s.item.id}
+                    local key="portrait:"..token
+                    s.resources[key]={type="unitPortrait",unit=token}
                     return key
                 end
                 return texture(o,copy)
@@ -603,7 +607,7 @@ local function capture(s)
             issue(id,"Dynamischer Textinhalt")
         end
         local function visit(child,n,isFrame)
-            if not nativeChild(child,s.hierarchy) then return end
+            if not nativeChild(child,s.hierarchy,bbfUnit) then return end
             -- End caps, page controls and the key ring are independent switches.
             if moduleKey=="main" and (child==frame.EndCaps or child==frame.ActionBarPageNumber
                 or child==frame.VehicleLeaveButton) then return end

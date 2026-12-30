@@ -1,5 +1,6 @@
 -- 1x entries from Forever AtlasInfo.lua (71139), preferring c60 sheets. Test fixture only.
 return {
+    ["map_faction_ring"]={90, 90, 0.423828125, 0.4677734375, 0.849609375, 0.9375, 904010},
     ["ui-hud-actionbar-iconframe-border"]={46, 45, 0.70703125, 0.88671875, 0.462890625, 0.5068359375, 4613342},
     ["ui-hud-unitframe-target-rare-portraiton"]={192, 67, 0.0009765625, 0.1884765625, 0.58203125, 0.712890625, 4631591},
     ["ui-hud-unitframe-player-group-leadericon"]={16, 16, 0.2080078125, 0.2236328125, 0.95703125, 0.98828125, 4631591},

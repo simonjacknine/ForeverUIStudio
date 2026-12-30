@@ -1,0 +1,27 @@
+name: Bug report / Fehler melden
+description: Report a reproducible problem with Forever UI Studio. / Reproduzierbaren Fehler melden.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Use a sample frame if possible. Never attach SavedVariables, account paths or complete Skycode bundles. Review any images and support JSON for identifying details before posting.
+
+        **Dieser Bericht ist öffentlich.** Nutze möglichst ein Beispiel. Hänge keine SavedVariables, Kontopfade oder vollständigen Skycode-Pakete an. Prüfe Bilder und Support-JSON vor dem Posten auf persönliche Angaben.
+  - type: input
+    id: version
+    attributes:
+      label: Addon version and game build / Addon-Version und Spiel-Build
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected and actual behavior / Schritte, Erwartung und Ergebnis
+      description: Prefer a short text description. / Eine kurze Beschreibung reicht meist aus.
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Optional details / Weitere Angaben
+      description: Use the reviewed support JSON if available. / Nutze bei Bedarf das geprüfte Support-JSON.

@@ -23,7 +23,7 @@ def _paeth(a, b, c):
     return c
 
 
-def _read_png(raw):
+def _read_png(raw, require_opaque=False):
     if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
         raise ImageError('Invalid PNG signature')
     pos = 8
@@ -38,6 +38,8 @@ def _read_png(raw):
             width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack('>IIBBBBB', chunk)
             if bit_depth != 8 or comp != 0 or filt != 0 or interlace != 0:
                 raise ImageError('Only non-interlaced 8-bit PNG screenshots are supported')
+        elif ctype == b'tRNS' and require_opaque:
+            raise ImageError('Use an opaque screenshot without PNG transparency')
         elif ctype == b'IDAT':
             idat.extend(chunk)
         elif ctype == b'IEND':
@@ -77,6 +79,8 @@ def _read_png(raw):
         elif ftype != 0:
             raise ImageError(f'Unsupported PNG filter type {ftype}')
         prev = row
+        if require_opaque and channels in (2, 4) and any(a != 255 for a in row[channels-1::channels]):
+            raise ImageError('Transparent screenshot could reveal hidden pixels')
         base = y * width * 3
         if channels >= 3:
             for x in range(width):
@@ -95,7 +99,7 @@ def _read_png(raw):
     return width, height, bytes(rgb)
 
 
-def _read_tga(raw):
+def _read_tga(raw, require_opaque=False):
     if len(raw) < 18:
         raise ImageError('Truncated TGA header')
     id_len, cmap_type, image_type = raw[0], raw[1], raw[2]
@@ -118,9 +122,14 @@ def _read_tga(raw):
         pixels[off + 1] = g
         pixels[off + 2] = b
 
+    def pixel(offset):
+        if require_opaque and bpp == 4 and descriptor & 15 and raw[offset + 3] != 255:
+            raise ImageError('Transparent screenshot could reveal hidden pixels')
+        return raw[offset], raw[offset + 1], raw[offset + 2]
+
     if image_type == 2:
         for i in range(total):
-            b, g, r = raw[pos], raw[pos + 1], raw[pos + 2]
+            b, g, r = pixel(pos)
             pos += bpp
             put(i, b, g, r)
     else:
@@ -130,14 +139,14 @@ def _read_tga(raw):
             pos += 1
             count = (hdr & 0x7F) + 1
             if hdr & 0x80:
-                b, g, r = raw[pos], raw[pos + 1], raw[pos + 2]
+                b, g, r = pixel(pos)
                 pos += bpp
                 for _ in range(count):
                     put(i, b, g, r)
                     i += 1
             else:
                 for _ in range(count):
-                    b, g, r = raw[pos], raw[pos + 1], raw[pos + 2]
+                    b, g, r = pixel(pos)
                     pos += bpp
                     put(i, b, g, r)
                     i += 1
@@ -169,14 +178,14 @@ def _read_bmp(raw):
     return width, height, bytes(rgb)
 
 
-def load_rgb(path):
+def load_rgb(path, *, require_opaque=False):
     raw = Path(path).read_bytes()
     if raw.startswith(b'\x89PNG\r\n\x1a\n'):
-        return _read_png(raw)
+        return _read_png(raw, require_opaque)
     if raw.startswith(b'BM'):
         return _read_bmp(raw)
     if Path(path).suffix.lower() == '.tga':
-        return _read_tga(raw)
+        return _read_tga(raw, require_opaque)
     raise ImageError(f'Unsupported image format (use lossless PNG, TGA, or BMP): {path}')
 
 

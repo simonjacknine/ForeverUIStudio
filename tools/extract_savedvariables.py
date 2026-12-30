@@ -243,7 +243,7 @@ def plan_exports(args, profiles, pairs, designs):
             number += 1
             stem = f'{base}-{number}'
         if number > 1:
-            print(f'Name collision for {name!r}, saving as {stem}.json', file=sys.stderr)
+            print(f'Name collision. Appending suffix -{number} to the output filename.', file=sys.stderr)
         used.update((stem + ext).casefold() for ext in ('.json', '.lua'))
         outputs.append((directory / (stem + '.json'), encode(data)))
         if lua:
@@ -283,8 +283,9 @@ def main(argv=None):
     for path, text in plan_exports(args, profiles, pairs, designs):
         with path.open('x', encoding='utf-8') as output:
             output.write(text)
-    print(f'Extracted {len(profiles)} profiles, {len(pairs)} alpha pairs and {len(designs)} designs '
-          f'from {args.savedvariables.name}')
+    print(f'Extracted {len(profiles)} profiles, {len(pairs)} alpha pairs and {len(designs)} designs.')
+    print('Local exports include original names and measurements. Review before sharing.\n'
+          'Lokale Exporte enthalten Originalnamen und Messwerte. Vor Weitergabe prüfen.', file=sys.stderr)
 
 
 if __name__ == '__main__':

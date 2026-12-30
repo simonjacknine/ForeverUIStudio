@@ -162,7 +162,7 @@ function F.projects(ui,parent,save,load)
             load(S.design.decodeJSON(backup))
             error(result,0)
         end
-        db.beforeProject=backup
+        if db.autoRecovery~=false then db.beforeProject=backup end
         return result or L("Project loaded")
     end
     ui.button(f,L("Save project"),136,14,78,function()

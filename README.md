@@ -1,8 +1,12 @@
 # Forever UI Studio
 
-[English guide](README.en.md) · [Patch notes in English](CHANGELOG.md)
+[English guide](README.en.md) · [Patch notes in English](CHANGELOG.md) · [Datenschutz](PRIVACY.de.md)
 
 Ein eigenständiges Entwicklungs-Addon für **WoW Forever 1.60.1**. Es zeigt UI-Elemente aus dem lokalen Spielclient, bietet feste Beispielzustände für sechs HUD-Elemente und exportiert die gemessene Geometrie für Skycoat.
+
+## Datenschutz im Entwicklungsstand
+
+Mit **Ansicht → Datenschutz und Daten** oder `/foreverui datenschutz` öffnest du die geschützte Vorschau, prüfst das datensparsame Support-JSON und verwaltest lokale Einträge. Die neuen Funktionen sind noch nicht in v1.2.0 enthalten. [Was wird gespeichert und wie lösche ich es?](PRIVACY.de.md)
 
 ## Neu in 1.2.0
 
@@ -16,22 +20,22 @@ Grün kennzeichnet eine erfolgreiche Messung. **Nur Layout** und **Unvollständi
 
 - **Ansicht > Messfläche fixieren** legt die native Messfläche über die ganze Spielfläche. Die Seitenleisten liegen darüber. Ein- und Ausblenden verschiebt keine Messpunkte. Der Schalter ist anfangs aus.
 - **In Design übernehmen** überträgt das aktuelle Element, die gewählte sichtbare Teilregion oder alle sichtbaren Elemente samt Position, Skalierung und Modulwahl. Eine gemeinsame Übernahme lässt sich mit einem Schritt rückgängig machen.
-- **Projekte** speichert einen benannten Arbeitsstand mit beiden Modi, aktiven Elementen, Sichtbarkeit, Sperren, Entwurf, Auswahl, Kamera, Hilfslinien, Suche, Transparenz und Simulation. Überschreiben und Löschen erfordern eine Bestätigung. Nach dem Laden steht der vorherige Arbeitsstand zur Wiederherstellung bereit. Die Spielinhalte werden aus lokalen Quellen neu aufgebaut. Fehlende Quellen werden gemeldet. Die Verfügbarkeit von dynamischen Fenstern hängt weiterhin vom Spielzustand ab.
+- **Projekte** speichert einen benannten Arbeitsstand mit beiden Modi, aktiven Elementen, Sichtbarkeit, Sperren, Entwurf, Auswahl, Kamera, Hilfslinien, optionaler Suche, Transparenz und Simulation. Überschreiben und Löschen erfordern eine Bestätigung. Bei aktiver automatischer Sicherung kannst du nach dem Laden den vorigen Arbeitsstand wiederherstellen. Die Spielinhalte werden aus lokalen Quellen neu aufgebaut. Fehlende Quellen werden gemeldet. Die Verfügbarkeit von dynamischen Fenstern hängt weiterhin vom Spielzustand ab.
 - Unter **Ansicht** funktionieren 1080p, 1440p und 4K auch im Designer. Nach Änderungen zeigt dieser automatisch die Ergebnisse für alle drei Größen. **Auflösungen prüfen** öffnet die Details in beiden Modi. Ein Klick auf eine Warnung wählt die betreffende Ebene. Als **Schutzfläche** markierte Ebenen lösen bei Überlappungen eine Warnung aus. Die Prüfung rechnet die aktuellen geometrischen Grenzen und Anker bei gleicher UI-Skala um. Sie ändert keine Grafikeinstellungen.
 
 ### Skycode-Referenzassistent
 
 Starte den Assistenten ausschließlich mit **`/foreverui skycode`**. Wähle eine sichtbare native Ansicht oder eine modulare Aktionsleiste. **Native Ansicht vorbereiten** setzt Simulation, Kamera und Vorschaugröße zurück und wählt bei einem Beispiel die native Variante. Unbestätigte Builds sind gekennzeichnet. Bei einer veralteten, unvollständigen oder abgeschnittenen Auswahl bleibt die Serie gesperrt.
 
-**Serie starten** nimmt nacheinander die saubere Vorschau, die Messung mit Anker sowie die Auswahl auf Schwarz und Weiß auf. Esc bricht ab. Für die Alpha-Analyse müssen die Bilder verlustfrei sein, etwa im TGA-Format. Nach vier erfolgreichen Aufnahmen erscheint das JSON mit gemeinsamer ID. Unter **Letzte Referenz als JSON** kannst du es wieder abrufen. Die Bilddateien liegen separat im Screenshot-Ordner von WoW.
+Bei aktivem Screenshot-Schutz bestätigst du mit **Diese Aufnahme erlauben** die unmaskierte Serie. **Serie starten** nimmt nacheinander die saubere Vorschau, die Messung mit Anker sowie die Auswahl auf Schwarz und Weiß auf. Esc bricht ab. Für die Alpha-Analyse müssen die Bilder verlustfrei sein, etwa im TGA-Format. Nach vier erfolgreichen Aufnahmen erscheint das JSON mit gemeinsamer ID. Unter **Letzte Referenz als JSON** kannst du es wieder abrufen. Die Bilddateien liegen separat im Screenshot-Ordner von WoW.
 
 Übergib dem Offline-Werkzeug die vier tatsächlichen Dateien in der genannten Reihenfolge. Als Quelle akzeptiert es das kopierte JSON oder nach `/reload` die SavedVariables-Datei `ForeverUIStudio.lua`. Bei mehreren gespeicherten Serien wählt `--series` eine bestimmte ID, sonst gilt die letzte.
 
 ```powershell
-python tools/skycode_bundle.py referenz.json --clean 01.tga --measurement 02.tga --black 03.tga --white 04.tga --out out
+python tools/skycode_bundle.py ../FUI-private/referenz.json --clean ../FUI-private/01.tga --measurement ../FUI-private/02.tga --black ../FUI-private/03.tga --white ../FUI-private/04.tga --out ../FUI-private/out
 ```
 
-Der Ordner mit der Aufnahme-ID enthält Originalprofil, Bilder, Alpha-Auswertung und Prüfbericht. Für einen unabhängigen Vergleich mit einem separaten Originalbild ergänze beispielsweise `--native original.tga --origin 120 90` mit der tatsächlichen linken oberen Ecke im Bild. `gryphonBottomDeltaPx` misst den Abstand der sichtbaren Unterkanten in den jeweiligen Bildausschnitten zur Hauptleiste. Negative Werte bedeuten höher liegende Greifen. Überlagernde Elemente können den Wert beeinflussen.
+Der Ordner mit der Aufnahme-ID enthält Originalprofil, neu codierte PNG-Bilder ohne Quelldatei-Metadaten, Alpha-Auswertung und Prüfbericht. Das Paket enthält weiterhin Vollbilder und vollständige Messdaten. Für einen unabhängigen Vergleich mit einem separaten Originalbild ergänze beispielsweise `--native original.tga --origin 120 90` mit der tatsächlichen linken oberen Ecke im Bild. `gryphonBottomDeltaPx` misst den Abstand der sichtbaren Unterkanten in den jeweiligen Bildausschnitten zur Hauptleiste. Negative Werte bedeuten höher liegende Greifen. Überlagernde Elemente können den Wert beeinflussen.
 
 ## Installation und Bedienung · 1.2.0
 
@@ -95,7 +99,7 @@ Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer 
 2. **Solo** isoliert die Auswahl. In der Liste aktiver Elemente schaltet der erste Button neben dem Namen die Sichtbarkeit um. Der zweite sperrt Verschiebung und Skalierung. **×** entfernt den Eintrag. Türkis markiert die Auswahl, Gold weitere aktive Einträge, Rot fehlende Inhalte.
 3. **Einpassen** zentriert und verkleinert die Auswahl bei Bedarf. **100 %** stellt die native Größe in UI-Einheiten wieder her. Die globale UI-Skala bleibt unverändert. **Umschalt + Ziehen** bewegt das Element. **Alt + Ziehen** skaliert es. Wiederholte Klicks wechseln zwischen überlappenden Teilregionen.
 4. **Pixelmessung** zeigt Lineale und Anker. **Soll/Ist** vergleicht eine feste Variante mit dem passenden Original. Magenta umrandet die native Gesamtfläche. Rot markiert zuordenbare Abweichungen. **Details** und JSON enthalten Differenzen. Bei gleicher Zuordnungswahrscheinlichkeit bleibt die Region offen. **Neu vermessen** aktualisiert dynamische Daten.
-5. **Screenshot** nimmt nach drei Sekunden die sichtbare Zusammenstellung ohne Bedienung, Messung und Rückkehrbutton auf. Bei Bedarf die Screenshot-Taste im Client selbst drücken. Mit Klick oder Esc zur Bearbeitung zurückkehren. **Alpha-Paar S/W** isoliert die Auswahl automatisch und stellt danach Hintergrund und Sichtbarkeit wieder her. Bei Beschnitt oder aktiven modularen Cooldowns zuerst einpassen bzw. nach Ablauf neu vermessen.
+5. **Screenshot** nimmt nach drei Sekunden die sichtbare Zusammenstellung ohne Bedienung, Messung und Rückkehrbutton auf. Der standardmäßig aktive Schutz blendet Texte auf der Arbeitsfläche aus und deckt den Hintergrund ab. Die Druck-Taste allein aktiviert diesen Schutz nicht. Bei aktivem Schutz bestätigst du die unmaskierte Messung vorab. **Alpha-Paar S/W** isoliert die Auswahl automatisch und stellt danach Hintergrund und Sichtbarkeit wieder her. Bei Beschnitt oder aktiven modularen Cooldowns zuerst einpassen bzw. nach Ablauf neu vermessen.
 6. **JSON kopieren** öffnet den markierten Profiltext. **In DB speichern** und **Alle Varianten exportieren** schreiben in `ForeverUIStudioDB.profiles`. Pro Profil-ID bleibt der letzte Stand erhalten. Das Messprofil zum letzten erfolgreichen Schwarz-Weiß-Paar liegt separat in `ForeverUIStudioDB.alphaPairs`.
 
 Bei einer fehlgeschlagenen Messung bleibt die letzte erfolgreiche Vorschau verfügbar. Ein ungültiger Frame-Name erscheint rot im Eingabefeld. Freie Frame-Pfade wie `HUD.Test` und `HUD_Test` bekommen beim Speichern unterschiedliche Profil-IDs. Bereits gespeicherte Profile behalten ihre bisherigen IDs.
@@ -114,12 +118,12 @@ Bei einer fehlgeschlagenen Messung bleibt die letzte erfolgreiche Vorschau verf�
 
 ## Offline-Werkzeuge
 
-Die Werkzeuge laufen mit Python 3 im Projektordner. Die Installations-ZIP enthält ausschließlich das Addon.
+Die Werkzeuge laufen mit Python 3 im Projektordner. Die Beispiele verwenden einen privaten Nachbarordner `../FUI-private/` für Eingaben und Ergebnisse. Die Installations-ZIP enthält ausschließlich das Addon.
 
 ```sh
-python3 tools/extract_savedvariables.py ForeverUIStudio.lua --out profiles.json --split-dir out --alpha-pairs-dir pairs --designs-dir designs
-python3 tools/alpha_contour.py --black schwarz.png --white weiss.png --profile pairs/player.full.json --out kontur.json
-python3 tools/compare_reference.py --profile out/player.full.json --native original.png --studio studio.png --build 71346 --native-origin 120 90 --out vergleich.json
+python3 tools/extract_savedvariables.py ../FUI-private/ForeverUIStudio.lua --out ../FUI-private/profiles.json --split-dir ../FUI-private/out --alpha-pairs-dir ../FUI-private/pairs --designs-dir ../FUI-private/designs
+python3 tools/alpha_contour.py --black ../FUI-private/schwarz.png --white ../FUI-private/weiss.png --profile ../FUI-private/pairs/player.full.json --out ../FUI-private/kontur.json
+python3 tools/compare_reference.py --profile ../FUI-private/out/player.full.json --native ../FUI-private/original.png --studio ../FUI-private/studio.png --build 71346 --native-origin 120 90 --out ../FUI-private/vergleich.json
 ```
 
 `--alpha-pairs-dir` exportiert die Messwerte zum Aufnahmezeitpunkt, auch wenn du das Profil später in einer anderen Skalierung gespeichert hast. Verwende für jedes Bildpaar die zugehörige Datei aus diesem Verzeichnis. Ein weiteres Bildpaar derselben Profil-ID ersetzt den früheren Stand in den SavedVariables.

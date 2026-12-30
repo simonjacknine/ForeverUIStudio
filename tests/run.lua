@@ -458,6 +458,8 @@ assert(shots==1 and chrome:IsShown() and ruler:IsShown())
 -- Alpha-Pair (Black + White) screenshot test restores original color (#00FF00) and records DB entry.
 shots,shotBgs=0,{}
 api.click("Alpha-Paar S/W")
+assert(shots==0 and ForeverUIStudioRawCapture:IsVisible())
+api.click("Diese Aufnahme erlauben")
 assert(shots==2,"Alpha-Paar muss genau zwei Aufnahmen auslösen")
 assert(shotBgs[1][1]==0 and shotBgs[1][2]==0 and shotBgs[1][3]==0,"Erste Alpha-Aufnahme muss auf Schwarz liegen")
 assert(shotBgs[2][1]==1 and shotBgs[2][2]==1 and shotBgs[2][3]==1,"Zweite Alpha-Aufnahme muss auf Weiß liegen")

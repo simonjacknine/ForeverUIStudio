@@ -158,6 +158,8 @@ test("skycode series",function()
         win.scripts.OnEvent(win,"SCREENSHOT_SUCCEEDED")
     end
     click("Start series")
+    assert(count==0 and ForeverUIStudioRawCapture:IsVisible())
+    click("Allow this capture")
     assert(count==4 and not panel:IsVisible())
     local db=S.storage.db()
     local saved=db.references[db.lastReference]
@@ -171,6 +173,7 @@ test("skycode series",function()
     command("skycode")
     function Screenshot() win.scripts.OnEvent(win,"SCREENSHOT_FAILED") end
     click("Start series")
+    click("Allow this capture")
     assert(panel:IsVisible() and db.lastReference==previous)
     function Screenshot()
         count=count+1
@@ -178,6 +181,7 @@ test("skycode series",function()
         win.scripts.OnEvent(win,"SCREENSHOT_SUCCEEDED")
     end
     click("Start series")
+    click("Allow this capture")
     assert(count==5 and db.lastReference==previous and panel:IsVisible())
     api.build="71139"
 end)

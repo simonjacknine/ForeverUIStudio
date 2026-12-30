@@ -5,14 +5,40 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import shutil
+import struct
+import sys
 import tempfile
+import zlib
 
 from alpha_contour import enrich_profile, load_rgb
 from compare_reference import compare
 from extract_savedvariables import parse_savedvariables
 
 ROLES = ("clean", "measurement", "black", "white")
+
+
+def write_capture(source, target, resolution):
+    """Keep the measured RGB pixels only, never headers, annotations or trailers."""
+    if source.suffix.lower() not in (".png", ".bmp", ".tga"):
+        raise ValueError("Verlustfreie PNG-, TGA- oder BMP-Datei erforderlich.")
+    width, height, rgb = load_rgb(source, require_opaque=True)
+    if {"width": width, "height": height} != resolution:
+        raise ValueError(f"{target.stem} hat eine abweichende Auflösung.")
+
+    def chunk(tag, data):
+        checksum = zlib.crc32(data, zlib.crc32(tag))
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", checksum)
+
+    stride = width * 3
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    compressor = zlib.compressobj(3)
+    with target.open("xb") as stream:
+        stream.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header))
+        for offset in range(0, len(rgb), stride):
+            part = compressor.compress(b"\0" + rgb[offset:offset+stride])
+            if part:
+                stream.write(chunk(b"IDAT", part))
+        stream.write(chunk(b"IDAT", compressor.flush()) + chunk(b"IEND", b""))
 
 
 def read_profile(source, series=None):
@@ -68,24 +94,18 @@ def bundle(profile, paths, output, native=None, origin=None):
         folder.mkdir()
         images = {}
         for role in ROLES:
-            src = paths[role]
-            ext = src.suffix.lower()
-            if ext not in (".png", ".bmp", ".tga"):
-                raise ValueError("Verlustfreie PNG-, TGA- oder BMP-Datei erforderlich.")
-            path = folder / f"{series}-{role}{ext}"
-            shutil.copyfile(src, path)
+            path = folder / f"{series}-{role}.png"
+            write_capture(paths[role], path, profile["screenResolution"])
             images[role] = path
-            w, h = load_rgb(path)[:2]
-            if {"width": w, "height": h} != profile["screenResolution"]:
-                raise ValueError(f"{role} hat eine abweichende Auflösung.")
             report["images"][role] = {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         enriched = enrich_profile(copy.deepcopy(profile), images["black"], images["white"])
         if enriched["verification"] != "Alpha-Kontur verifiziert":
             raise ValueError(enriched["alphaContour"].get("reason", "Alpha-Analyse fehlgeschlagen"))
         report["gryphonBottomDeltaPx"] = gryphon_offsets(enriched.get("regions", []))
         if native is not None:
-            report["nativeComparison"] = compare(profile, native, images["clean"], profile["client"]["build"], origin)
-            shutil.copyfile(native, folder / ("native" + native.suffix.lower()))
+            original = folder / "native.png"
+            write_capture(native, original, profile["screenResolution"])
+            report["nativeComparison"] = compare(profile, original, images["clean"], profile["client"]["build"], origin)
         for name, data in (("profile", profile), ("alpha", enriched), ("report", report)):
             (folder / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         folder.rename(result)
@@ -105,6 +125,8 @@ def main():
     try:
         profile = read_profile(args.profile, args.series)
         print(bundle(profile, vars(args), args.out, args.native, args.origin))
+        print("Full images and profiles may contain personal data. Review before sharing.\n"
+              "Vollbilder und Profile können persönliche Daten enthalten. Vor Weitergabe prüfen.", file=sys.stderr)
     except (OSError, KeyError, ValueError, TypeError) as exc:
         parser.error(str(exc))
 

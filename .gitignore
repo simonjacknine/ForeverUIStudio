@@ -1,0 +1,33 @@
+# Local WoW data and captures
+WTF/
+SavedVariables/
+Screenshots/
+/ForeverUIStudio.lua
+/ForeverUIStudio.lua.bak
+
+# Local analysis output (keep examples/profiles.json versioned)
+/out/
+/pairs/
+/designs/
+/exports/
+/skycode-*/
+/profiles.json
+/reference.json
+/referenz.json
+/kontur.json
+/vergleich.json
+/contour.json
+/comparison.json
+/alpha.json
+/report.json
+/profile.json
+/*.[pP][nN][gG]
+/*.[jJ][pP][gG]
+/*.[jJ][pP][eE][gG]
+/*.[tT][gG][aA]
+/*.[bB][mM][pP]
+
+# Local builds and Python caches
+/dist/
+__pycache__/
+*.py[cod]

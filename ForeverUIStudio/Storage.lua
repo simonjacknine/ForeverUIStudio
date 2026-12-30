@@ -40,6 +40,7 @@ function Store.loadSettings(defaults)
             out[k] = v
         end
     end
+    if db.rememberInputs~=true then out.customFrame=defaults.customFrame end
     if type(saved.itemId)=="string" then
         out.item,out.variant=1,1
         for i,item in ipairs(S.items) do
@@ -73,7 +74,7 @@ function Store.saveSettings(state)
     s.measure = state.measure
     s.compare = state.compare
     s.hex = state.hex
-    s.customFrame = state.customFrame or ""
+    s.customFrame = db.rememberInputs == true and state.customFrame or nil
     s.mode = state.mode or "inspect"
     return s
 end
@@ -187,6 +188,7 @@ function Store.deleteDesign(name)
     local db = ensureDB()
     if db.designs[name] then
         db.designs[name] = nil
+        if db.lastDesign == name then db.lastDesign = nil end
         return true
     end
     return false

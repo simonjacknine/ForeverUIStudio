@@ -4,6 +4,7 @@
 ## Notes-deDE: UI-Elemente von WoW Forever untersuchen, Layouts gestalten und Geometrie für Skycoat exportieren.
 ## Version: 1.2.0
 ## SavedVariables: ForeverUIStudioDB
+## OptionalDeps: BetterBlizzFrames
 ## X-AddonGazette: 1
 Locale.lua
 Geometry.lua
@@ -13,6 +14,7 @@ Parts.xml
 ActionBar.lua
 Adapters.lua
 NativeView.lua
+BetterBlizzFrames.lua
 FrameSources.lua
 FrameCatalog.lua
 Compare.lua
@@ -26,5 +28,6 @@ ProfileDiff.lua
 Workspace.lua
 Workflows.lua
 Skycode.lua
+Privacy.lua
 Studio.lua
 GazetteProvider.lua

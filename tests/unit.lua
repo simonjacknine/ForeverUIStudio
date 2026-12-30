@@ -116,6 +116,9 @@ test("Storage initializes SavedVariables, preserves typed settings, saves/overwr
     assert(reloaded.scale == 1 and reloaded.hex == "FF00FF")
 
     S.storage.saveSettings({item = 2, variant = 3, scale = 1.5, measure = false, compare = true, hex = "00FF00", customFrame = "BuffFrame"})
+    assert(ForeverUIStudioDB.settings.customFrame == nil)
+    ForeverUIStudioDB.rememberInputs = true
+    S.storage.saveSettings({item = 2, variant = 3, scale = 1.5, measure = false, compare = true, hex = "00FF00", customFrame = "BuffFrame"})
     assert(ForeverUIStudioDB.settings.customFrame == "BuffFrame" and ForeverUIStudioDB.settings.scale == 1.5)
 
     local p1 = {profileId = "b.profile", variant = "B", nativeFrame = "BFrame", verification = "Nicht verifiziert", widthUI = 100, heightUI = 50}

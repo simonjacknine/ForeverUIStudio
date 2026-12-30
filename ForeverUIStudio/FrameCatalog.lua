@@ -271,6 +271,7 @@ end
 
 function S.initializeCatalog()
     if S.catalogStart then return end
+    S.bbf.register()
     S.catalogStart=#S.items+1
     local extra={}
     for _,group in ipairs(S.frameSources) do
@@ -378,6 +379,7 @@ function S.searchItems(query,filter)
     for i,item in ipairs(S.items) do
         local include=filter==1 or (filter==2 and db.favorites[item.id]) or (filter==3 and recent[item.id])
             or (filter==4 and not item.catalog) or (filter==5 and item.catalog) or (filter==6 and item.hud)
+            or (filter==S.bbf.filter and item.bbfUnit)
         if include and query~="" then
             item.search=item.search or keywords(item)
             for _,token in ipairs(tokens) do

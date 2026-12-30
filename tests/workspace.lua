@@ -151,6 +151,7 @@ function Screenshot()
     win.scripts.OnEvent(win,"SCREENSHOT_SUCCEEDED")
 end
 api.click("Alpha-Paar S/W")
+api.click("Diese Aufnahme erlauben")
 assert(captures==2 and player())
 local item=S.items[2]
 local original=S.newScene(UIParent,item,item.variants[1])
@@ -159,6 +160,7 @@ TargetFrame=original.root
 api.click("Normal · angetappt") variant("Nativer Gesamtzustand")
 function Screenshot() end
 api.click("Alpha-Paar S/W")
+api.click("Diese Aufnahme erlauben")
 win.scripts.OnEvent(win,"PLAYER_TARGET_CHANGED")
 win.scripts.OnEvent(win,"SCREENSHOT_SUCCEEDED")
 api.flush()

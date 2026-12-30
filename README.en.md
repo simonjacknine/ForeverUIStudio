@@ -1,21 +1,25 @@
 # Forever UI Studio 1.2.0
 
-[Deutsch](README.md) · [Patch notes](CHANGELOG.md)
+[Deutsch](README.md) · [Patch notes](CHANGELOG.md) · [Privacy](PRIVACY.md)
 
 Forever UI Studio is a standalone development addon for **WoW Forever 1.60.1**. Inspect live frames, try fixed example states, build layouts and export measurements for Skycoat.
+
+## Privacy in the development build
+
+Open **View → Privacy and data** or type `/foreverui privacy` to preview a protected screenshot, review a minimal support JSON and manage local data. These features are not included in v1.2.0. [What does Studio store and how can I delete it?](PRIVACY.md)
 
 ## New in 1.2.0
 
 - Search by English or German synonyms, combine terms and use **Hierarchy** to navigate matching paths. **Flat list** returns to the technical results. A green status requires a successful measurement. **Stale** remains visible in snapshots and exported profiles until a fresh live capture succeeds. **Open original** gives instructions for context-dependent windows. Keep the requested control open and return to Studio to retry that path.
-- **View > Fixed canvas** keeps the native measurement area stable beneath the panels. **To designer** transfers a whole element, a visible region or all visible elements in one undoable step. **Projects** saves both workspaces under one name, including settings, selection and layout. Sources are resolved locally again on load. The previous workspace can be restored.
+- **View > Fixed canvas** keeps the native measurement area stable beneath the panels. **To designer** transfers a whole element, a visible region or all visible elements in one undoable step. **Projects** saves both workspaces under one name, including settings, selection and layout. Sources are resolved locally again on load. With automatic recovery enabled you can restore the previous workspace.
 - The designer automatically checks the layout at 1080p, 1440p and 4K. **Check resolutions** opens the report in either mode. Select a warning to focus its layer. Use **Reserved area** to flag unwanted overlaps. These checks project the bounds at the current UI scale.
-- Only **`/foreverui skycode`** starts the reference assistant. Select a visible native source or modular action bar at 100% and native resolution. Use lossless screenshots. **Start series** records a clean image, measurement, black background and white background in that order. Esc cancels the series. Copy the reference JSON or use the SavedVariables file after a UI reload. WoW stores the images separately.
+- Only **`/foreverui skycode`** starts the reference assistant. Select a visible native source or modular action bar at 100% and native resolution. Use lossless screenshots. With screenshot protection on, confirm **Allow this capture** to record unmasked originals. **Start series** records a clean image, measurement, black background and white background in that order. Esc cancels the series. Copy the reference JSON or use the SavedVariables file after a UI reload. WoW stores the images separately.
 
 ```powershell
-python tools/skycode_bundle.py reference.json --clean 01.tga --measurement 02.tga --black 03.tga --white 04.tga --out out
+python tools/skycode_bundle.py ../FUI-private/reference.json --clean ../FUI-private/01.tga --measurement ../FUI-private/02.tga --black ../FUI-private/03.tga --white ../FUI-private/04.tga --out ../FUI-private/out
 ```
 
-The tool creates an ID-specific folder with images, profile, alpha analysis and report. Add `--native original.tga --origin X Y` to compare against a separate native image with a known top-left origin.
+The tool creates an ID-specific folder with re-encoded PNGs free of source file metadata, the profile, alpha analysis and report. This local bundle still contains full images and unfiltered measurements. Add `--native original.tga --origin X Y` to compare against a separate native image with a known top-left origin.
 
 ## Getting started
 
@@ -84,17 +88,17 @@ Under **Action Bars**, choose **Action bar modules** to toggle the main bar, mic
 
 ## Capture and export
 
-Use native resolution or simulate 1080p, 1440p or 4K. The simulation changes the measurement space. Screenshots still use the actual game window. **B/W alpha pair** captures the same selection over black and white backgrounds. Wait for active cooldowns to finish and fit the selection first.
+Use native resolution or simulate 1080p, 1440p or 4K. The simulation changes the measurement space. Screenshots still use the actual game window. By default Studio screenshots hide canvas text and cover the background. Print Screen alone does not activate this protection. Confirm unmasked measurements separately when prompted. **B/W alpha pair** captures the same selection over black and white backgrounds. Wait for active cooldowns to finish and fit the selection first.
 
 **Copy JSON** opens the selected profile. Press Ctrl+A and Ctrl+C to copy it. **Save to DB** stores a profile in `ForeverUIStudioDB`. **Export all variants** processes the built-in reference variants. The client writes SavedVariables to disk on logout or `/reload`.
 
 Profiles use the top-left origin with X increasing right and Y increasing down. Pixel bounds exclude the right and bottom edges. For simulated views use `captureRange` and `captureViewport` to locate the physical screenshot pixels. Existing profiles keep their IDs. New custom profiles distinguish paths such as `HUD.Test` and `HUD_Test`.
 
-The source repository includes Python 3 tools to extract SavedVariables and measure screenshots. Use the profile from `--alpha-pairs-dir` for the latest B/W capture of each profile ID. It retains the scale at capture time even if you save a different scale later.
+The source repository includes Python 3 tools to extract SavedVariables and measure screenshots. The examples keep inputs and output together in a private folder `../FUI-private/` outside this checkout. Use the profile from `--alpha-pairs-dir` for the latest B/W capture of each profile ID. It retains the scale at capture time even if you save a different scale later.
 
 ```sh
-python3 tools/extract_savedvariables.py ForeverUIStudio.lua --out profiles.json --split-dir out --alpha-pairs-dir pairs --designs-dir designs
-python3 tools/alpha_contour.py --black black.png --white white.png --profile pairs/player.full.json --out contour.json
+python3 tools/extract_savedvariables.py ../FUI-private/ForeverUIStudio.lua --out ../FUI-private/profiles.json --split-dir ../FUI-private/out --alpha-pairs-dir ../FUI-private/pairs --designs-dir ../FUI-private/designs
+python3 tools/alpha_contour.py --black ../FUI-private/black.png --white ../FUI-private/white.png --profile ../FUI-private/pairs/player.full.json --out ../FUI-private/contour.json
 ```
 
 The extractor preserves existing files. When names collide, it adds matching suffixes such as `-2` to related JSON and Lua files. Choose a new filename for `--out` and preferably use empty output folders for each run.

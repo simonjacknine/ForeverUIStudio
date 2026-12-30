@@ -141,6 +141,8 @@ def main() -> int:
     run_step([lua, "tests/maintenance.lua"], "Wartungsregressionen")
     run_step([lua, "tests/inspector.lua"], "Inspektor, Profilvergleich und Arbeitsfläche")
     run_step([lua, "tests/studio_workflows.lua"], "Bibliothek, Projekte, Auflösungen und Skycode")
+    run_step([lua, "tests/betterblizzframes.lua"], "BetterBlizzFrames · Live-Ansichten und Stilbeispiele")
+    run_step([lua, "tests/privacy.lua"], "Datenschutz, Support-Export und lokale Datenverwaltung")
     run_step([lua, "tests/localization.lua"], "Lokalisierung und Sprachwechsel")
     check_examples_json()
 

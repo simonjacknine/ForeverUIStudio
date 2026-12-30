@@ -48,13 +48,13 @@ function I.preview(ui,controls,side)
             if token~=serial or not row:IsVisible() or row.item~=index or not ui.canPreview() then return end
             local item=S.items[index]
             local action,status,key=I.status(item)
-            title:SetText(item.native)
+            title:SetText(item.bbfUnit and item.label or item.native)
             self:SetFrameLevel(controls:GetFrameLevel()+16)
             self:Show()
             unavailable:Hide()
             if action=="preview" then
-                local variant=item.variants[1]
-                local id=item.catalog and "native" or item.id
+                local variant=item.variants[S.bbf.initialVariant(item)]
+                local id=variant.isNative and "native" or item.id
                 local copy=cache[id] or S.newScene(holder,item,variant)
                 copy.item,copy.variant,copy.noLoad=item,variant,true
                 self.current=copy
@@ -62,7 +62,7 @@ function I.preview(ui,controls,side)
                 copy.root:Show()
                 local ok=pcall(function()
                     if item.catalog then S.captureOriginal(copy)
-                    elseif not cache[id] then (variant.capture or item.build)(copy,variant) end
+                    elseif variant.isNative or not cache[id] then (variant.capture or item.build)(copy,variant) end
                     local box=copy:bounds()
                     local unit=copy.root:GetEffectiveScale()
                     local w,h=(box.right-box.left)/unit,(box.bottom-box.top)/unit
@@ -71,9 +71,9 @@ function I.preview(ui,controls,side)
                     status=(copy.partial and L("Incomplete") or (copy.sample.hidden or copy.sample.geometrySource)
                         and L("Layout only") or L("Available"))
                     key=I.sceneStatus(copy)
-                    status=status..("  ·  %.0f × %.0f UI"):format(w,h)
+                    status=(item.bbfUnit and variant.label or status)..("  ·  %.0f × %.0f UI"):format(w,h)
                 end)
-                if ok or item.catalog then cache[id]=copy end
+                if ok or variant.isNative then cache[id]=copy end
                 if not ok then
                     copy.root:Hide()
                     status,key=L("No readable content"),"blocked"

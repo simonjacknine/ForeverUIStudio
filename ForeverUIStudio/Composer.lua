@@ -31,7 +31,8 @@ function Stage:checkpoint()
     self.redo={}
     if self.current then push(self.undo,self.current) end
     self.current=snapshot
-    if #self.nodes>0 then S.storage.db().draft=snapshot end
+    local db=S.storage.db()
+    if #self.nodes>0 and db.autoRecovery~=false then db.draft=snapshot end
 end
 
 function Stage:travel(forward)
@@ -45,7 +46,8 @@ function Stage:travel(forward)
     push(to,self.current)
     table.remove(from)
     self.current=S.json(self:document())
-    if #self.nodes>0 then S.storage.db().draft=self.current end
+    local db=S.storage.db()
+    if #self.nodes>0 and db.autoRecovery~=false then db.draft=self.current end
     return true,forward and L("Redone") or L("Undone")
 end
 
