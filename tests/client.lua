@@ -194,6 +194,7 @@ function frames:GetRect()
 end
 function frames:GetWidth() return select(3,self:GetRect()) end
 function frames:GetHeight() return select(4,self:GetRect()) end
+function frames:GetSize() return self:GetWidth(),self:GetHeight() end
 function frames:GetStringHeight() return 12 end -- intentionally synthetic
 function frames:GetStringWidth() return #tostring(self.text or "")*6 end
 function frames:GetFont() return "fixture-font",12 end
@@ -218,7 +219,7 @@ function frames:Hide() if self.shown then self.shown=false if self.scripts.OnHid
 function frames:IsShown() return self.shown end
 function frames:IsObjectLoaded() return true end
 function frames:SetText(s)
-    self.text=s
+    self.text=type(s)=="number" and tostring(s) or s
     if self.kind=="FontString" and not self.w then self:SetSize(self:GetStringWidth(),12) end
 end
 function frames:GetText() return self.text or "" end
@@ -405,7 +406,7 @@ function GetDifficultyColor(difficulty)
     assert(difficulty==1 or difficulty==2)
     return difficulty==1 and QuestDifficultyColors.standard or QuestDifficultyColors.difficult
 end
-PixelUtil={SetPoint=function(r,p,rel,rp,x,y)
+PixelUtil={GetPixelToUIUnitFactor=function() return 1 end,SetPoint=function(r,p,rel,rp,x,y)
     api.pixelSnaps=api.pixelSnaps+1
     r:SetPoint(p,rel,rp,x,y)
 end}
@@ -434,5 +435,29 @@ function api.click(text)
     local b=api.findButton(text)
     b.scripts.OnClick(b)
     api.flush()
+end
+-- Four visible bars share a single PageUnit. Positions and file IDs are synthetic.
+function api.gamepadBars()
+    local root=CreateFrame("Frame","GamepadMainActionBarFrame",UIParent)
+    root:SetSize(656,202)
+    root:SetPoint("BOTTOM",UIParent,"BOTTOM",0,20)
+    local function attach(parent,key,x,y,w,h,texture)
+        local obj=texture and parent:CreateTexture(nil,"ARTWORK") or CreateFrame("Frame",nil,parent)
+        parent[key],obj.key=obj,key
+        if texture then obj:SetTexture(texture) end
+        obj:SetSize(w,h)
+        obj:SetPoint("CENTER",parent,"CENTER",x,y)
+        return obj
+    end
+    local page=attach(root,"PageUnit",0,0,656,202)
+    for i,dir in ipairs({{"Top",0,50},{"Left",-216,0},{"Right",216,0},{"Bottom",0,-50}}) do
+        local anchor=attach(page,dir[1].."CenteredAnchor",dir[2],dir[3],1,1)
+        local bar=attach(anchor,"Bar",0,0,192,60)
+        attach(bar,"Icon",0,0,48,48,50100+i)
+    end
+    attach(page,"LeftShoulderIcon",-112,86,20,20,50105)
+    attach(page,"PageTracker",0,0,80,16,50106)
+    attach(page.TopCenteredAnchor,"PossessBar",0,0,500,500,50107):Hide()
+    return root
 end
 return api

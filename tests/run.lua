@@ -45,6 +45,7 @@ for _,item in ipairs(S.items) do
     _G[globals[item.id]]=native.root
     native.root.GetShownBar=function() return {isExpBar=true} end
     if item.id=="actions" then
+        api.gamepadBars()
         -- Missing Blizzard panels reproduce a hidden or replaced HUD.
         assert(not MicroMenu and not BagsBar and not KeyRingButton)
         local demo=item.variants[6]
@@ -210,7 +211,7 @@ for _,item in ipairs(S.items) do
         s.root:Hide()
     end
 end
-assert(#examples==58 and checks==#examples*6)
+assert(#examples==59 and checks==#examples*6)
 
 -- Verify 0%-filled StatusBar, ColorTexture, string path, unsliced/sliced texture, StatusBar overlay Z-order, and pool reset.
 do
@@ -299,6 +300,8 @@ assert(byId["player.full"].sample.health==100 and byId["player.partial"].sample.
 assert(region(byId["target.elite"],"elite") and byId["minimap.fixed"].widthUI==253)
 near(byId["actions.h6"].widthUI,286) -- 6 x 45, 5 gaps of 2, normal texture extends 6 beyond last slot
 near(byId["actions.v6"].heightUI,286)
+assert(byId["actions.gamepad"].nativeFrame=="GamepadMainActionBarFrame")
+near(byId["actions.gamepad"].widthUI,480)
 near(byId["xp.keyboard"].widthUI,1192)
 near(byId["xp.gamepad"].widthUI,596)
 assert(byId["player.energy"].sample.powerType=="Energy" and byId["player.rage"].sample.powerType=="Rage")
@@ -471,7 +474,7 @@ api.click("In DB (1)")
 assert(ForeverUIStudioDB.profiles["player.full"] and ForeverUIStudioDB.profiles["player.full"].json:find('"profileId":"player.full"',1,true))
 api.click("Alle Varianten exportieren")
 assert(exportFrame:IsShown() and exportFrame.box:GetText():find('"profileId":"xp.gamepad"',1,true))
-assert(S.storage.countProfiles()==58,"Sammel-Export muss alle 58 Varianten in SavedVariables sichern")
+assert(S.storage.countProfiles()==#examples,"Sammel-Export muss alle Varianten in SavedVariables sichern")
 api.click("Schließen")
 
 -- Free-frame inspector via slash command and via mouse picker.

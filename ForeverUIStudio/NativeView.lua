@@ -7,6 +7,11 @@ local G=S.geometry
 local roots={player="PlayerFrame",target="TargetFrame",minimap="MinimapCluster",
     quests="ObjectiveTrackerFrame",actions="MainActionBar",xp="MainStatusTrackingBarContainer"}
 S.nativeRoots=roots
+-- The four bars, override bars, page tracker and prompts share this root.
+-- Capturing the PageUnit's children separately loses their relative anchors.
+local gamepad={root="GamepadMainActionBarFrame",
+    guide=L("Enable the gamepad UI in WoW, close the binding editor and retry /foreverui gamepad.")}
+S.gamepadBars=gamepad
 S.customPresets={"PlayerCastingBarFrame","BuffFrame","DebuffFrame","PartyFrame","BagsBar","MicroMenuContainer"}
 local strata={BACKGROUND=0,LOW=1,MEDIUM=2,HIGH=3,DIALOG=4,FULLSCREEN=5,FULLSCREEN_DIALOG=6,TOOLTIP=7}
 local layerRank={BACKGROUND=1,BORDER=2,ARTWORK=3,OVERLAY=4,HIGHLIGHT=5}
@@ -34,12 +39,23 @@ local function readObject(o)
     if public(o:IsForbidden()) then error(L("Region is restricted"),0) end
 end
 
-local function nativeChild(o,includeHidden,includeBBF)
+function gamepad.preferred()
+    local function visible(name)
+        local frame=public(_G[name])
+        if not frame then return false end
+        readObject(frame)
+        return public(frame:IsVisible())
+    end
+    local ok,padOnly=pcall(function() return visible(gamepad.root) and not visible(roots.actions) end)
+    return ok and padOnly
+end
+
+local function nativeChild(o,includeHidden,includeAddon)
     readObject(o)
     if not includeHidden and not public(o:IsShown()) then return false end
     local location=o.GetSourceLocation and public(o:GetSourceLocation()) or ""
     local addon=location:gsub("\\","/"):match("[Aa]dd[Oo]ns/([^/]+)")
-    return not addon or addon:match("^Blizzard_") or (includeBBF and addon=="BetterBlizzFrames")
+    return not addon or addon:match("^Blizzard_") or addon==includeAddon
 end
 
 local function visibleLayer(o,frame)
@@ -194,7 +210,7 @@ end
 -- UIPanelManager anchors some LoadOnDemand windows only when they open.
 -- Reconstruct their local layout without moving, showing or running scripts
 -- on the originals. All coordinates here use the same space as G.rect.
-local function catalogLayout(root,sample)
+local function catalogLayout(root,sample,includeAddon)
     local boxes={}
     local function resolve(o)
         readObject(o)
@@ -239,7 +255,7 @@ local function catalogLayout(root,sample)
         -- Layout containers can have zero area even while their children
         -- are independently anchored to other parts of the UI.
         local function collect(child)
-            if not nativeChild(child) or public(child:GetObjectType())=="MaskTexture" then return end
+            if not nativeChild(child,false,includeAddon) or public(child:GetObjectType())=="MaskTexture" then return end
             local box=resolve(child)
             if box then
                 origin=G.union(origin,box)
@@ -258,7 +274,7 @@ local function catalogLayout(root,sample)
     return origin,resolve
 end
 
-local function capture(s)
+local function capture(s,_,sourceFrame)
     if InCombatLockdown() then error(L("Paused in combat"),0) end
     s.pool=s.pool or {}
     for kind,bucket in pairs(s.pool) do
@@ -307,7 +323,7 @@ local function capture(s)
         o:Show()
         return o
     end
-    local customObj=s.variant and s.variant.customFrameObj
+    local customObj=sourceFrame or (s.variant and s.variant.customFrameObj)
     local customTarget=s.variant and s.variant.customTarget
     local name=customTarget or roots[s.item.id] or s.item.native
     local bbfUnit=s.item.bbfUnit
@@ -325,12 +341,16 @@ local function capture(s)
         if s.item.catalog then original=S.resolveCatalogFrame(s.item,not s.noLoad)
         else original=customObj or resolvePath(name) end
     end
+    local guide=s.variant.guide
+    local includeAddon=s.variant.includeAddon
+    if guide and not public(original) then error(guide,0) end
     assert(original,L("Missing original frame: ")..tostring(name))
     readObject(original)
     local hidden=not public(original:IsVisible())
+    if guide and hidden then error(guide,0) end
     if hidden and not s.item.catalog then error(L("Original frame is hidden: ")..tostring(name)) end
     local origin,rect
-    if s.item.catalog then origin,rect=catalogLayout(original,s.sample)
+    if s.item.catalog or guide then origin,rect=catalogLayout(original,s.sample,includeAddon)
     else origin,rect=G.rect(original),G.rect end
     if not origin then error(L("Native frame geometry unavailable"),0) end
     for _,src in ipairs(sources or {}) do origin=G.union(origin,G.rect(src.frame)) end
@@ -359,7 +379,7 @@ local function capture(s)
     end
     local function childPath(child,id,n)
         local key=public(child:GetParentKey())
-        if bbfUnit and not key then key=S.bbf.childKey(child) end
+        if s.variant.childKey and (not key or key=="") then key=s.variant.childKey(child) end
         if not key or key=="" then key=public(child:GetName()) or (child:GetObjectType()..n) end
         return uniqueId(id.."."..tostring(key))
     end
@@ -369,7 +389,7 @@ local function capture(s)
         remember(o,id,parent,false)
         if not o.GetChildren then return end
         local function collect(child,i)
-            if nativeChild(child,true,bbfUnit) then hidden(child,childPath(child,id,i),id) end
+            if nativeChild(child,true,includeAddon) then hidden(child,childPath(child,id,i),id) end
         end
         for i,v in ipairs({o:GetRegions()}) do pcall(collect,v,i) end
         for i,v in ipairs({o:GetChildren()}) do pcall(collect,v,i) end
@@ -493,10 +513,23 @@ local function capture(s)
         elseif kind=="Texture" then
             copy=take("Texture",targetOwner)
             local success,result=pcall(function()
-                local token=bbfUnit or s.item.id
-                if (token=="player" and id:match("%.PlayerPortrait$")) or (token=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
+                local token=s.item.unitToken or s.item.id
+                local flarePortrait=includeAddon=="FlareUI" and s.item.unitToken and id:match("%.Portrait%.Tex$")
+                    and not public(o:GetAtlas())
+                if flarePortrait or (token=="player" and id:match("%.PlayerPortrait$")) or (token=="target" and id:match("%.TargetFrameContainer%.Portrait$")) then
                     if bbfUnit and (public(o:GetAtlas()) or public(o:GetTexture())) then return texture(o,copy) end
-                    SetPortraitTexture(copy,token)
+                    if flarePortrait then
+                        -- FlareUI draws the player's portrait in its settings samples.
+                        if sourceFrame then token="player" end
+                        SetPortraitTexture(copy,token,true)
+                    else
+                        SetPortraitTexture(copy,token)
+                    end
+                    if includeAddon then
+                        -- Addons can flip the portrait without changing the unit.
+                        copy:SetTexCoord(values(o:GetTexCoord()))
+                        copy:SetDesaturation(public(o:GetDesaturation()))
+                    end
                     copy:SetVertexColor(values(o:GetVertexColor()))
                     local key="portrait:"..token
                     s.resources[key]={type="unitPortrait",unit=token}
@@ -607,7 +640,7 @@ local function capture(s)
             issue(id,"Dynamischer Textinhalt")
         end
         local function visit(child,n,isFrame)
-            if not nativeChild(child,s.hierarchy,bbfUnit) then return end
+            if not nativeChild(child,s.hierarchy,includeAddon) then return end
             -- End caps, page controls and the key ring are independent switches.
             if moduleKey=="main" and (child==frame.EndCaps or child==frame.ActionBarPageNumber
                 or child==frame.VehicleLeaveButton) then return end
@@ -736,7 +769,19 @@ S.captureOriginal=capture
 local nativeSourceFiles={
     quests={"Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.lua"},
 }
-for _,item in ipairs(S.items) do
+for i,item in ipairs(S.items) do
+    if item.id=="actions" then
+        local label="Gamepad · Full native view"
+        local meta={}
+        for k,v in pairs(item.sources) do meta[k]=v end
+        meta.files={"Blizzard_GamepadActionBars/MainActionBarFrame.xml","Blizzard_GamepadActionBars/MainActionBarFrame.lua",
+            "Blizzard_GamepadActionBars/ActionBarTemplates.xml","Blizzard_GamepadActionBars/PageUnit.lua",
+            "Blizzard_GamepadActionBars/ActionBar.lua","Blizzard_GamepadActionBars/ActionBarButton.xml"}
+        gamepad.itemIndex,gamepad.variantIndex=i,#item.variants+1
+        gamepad.variant={id="gamepad",label=L(label),exportLabel=S.schemaText(label),capture=capture,
+            isNative=true,customTarget=gamepad.root,sources=meta,guide=gamepad.guide}
+        item.variants[gamepad.variantIndex]=gamepad.variant
+    end
     local sources={}
     for k,v in pairs(item.sources) do sources[k]=v end
     sources.files={}

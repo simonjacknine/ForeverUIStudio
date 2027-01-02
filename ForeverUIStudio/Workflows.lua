@@ -213,8 +213,10 @@ end
 function F.resolve(spec,index)
     local i=index[spec.id]
     if i then
-        for j,v in ipairs(S.items[i].variants) do
-            if v.id==spec.variant then return i,j end
+        local item=S.items[i]
+        local variantId=item.bbfUnit and S.bbf.styleId(spec.variant) or spec.variant
+        for j,v in ipairs(item.variants) do
+            if v.id==variantId then return i,j end
         end
     end
 end

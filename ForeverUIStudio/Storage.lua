@@ -46,8 +46,9 @@ function Store.loadSettings(defaults)
         for i,item in ipairs(S.items) do
             if item.id==saved.itemId then
                 out.item=i
+                local variantId=item.bbfUnit and S.bbf.styleId(saved.variantId) or saved.variantId
                 for j,v in ipairs(item.variants) do
-                    if v.id==saved.variantId then out.variant=j break end
+                    if v.id==variantId then out.variant=j break end
                 end
                 break
             end

@@ -110,8 +110,8 @@ def run_step(cmd: list[str], label: str) -> None:
 
 def check_examples_json() -> None:
     data = json.loads(EXAMPLES_PATH.read_text(encoding="utf-8"))
-    if not isinstance(data, list) or len(data) != 58:
-        raise SystemExit(f"examples/profiles.json muss 58 Profile enthalten, gefunden: {len(data) if isinstance(data, list) else type(data)}")
+    if not isinstance(data, list) or len(data) != 59:
+        raise SystemExit(f"examples/profiles.json muss 59 Profile enthalten, gefunden: {len(data) if isinstance(data, list) else type(data)}")
     for item in data:
         if "profileId" not in item or "previewOriginPx" not in item:
             raise SystemExit(f"Unvollständiges Profil in examples/profiles.json: {item.get('profileId')}")
@@ -143,6 +143,10 @@ def main() -> int:
     run_step([lua, "tests/studio_workflows.lua"], "Bibliothek, Projekte, Auflösungen und Skycode")
     run_step([lua, "tests/betterblizzframes.lua"], "BetterBlizzFrames · Live-Ansichten und Stilbeispiele")
     run_step([lua, "tests/privacy.lua"], "Datenschutz, Support-Export und lokale Datenverwaltung")
+    run_step([lua, "tests/gamepad.lua"], "Native Gamepad-Aktionsleisten")
+    run_step([lua, "tests/bbf_styles.lua"], "BetterBlizzFrames und Stilvorschauen")
+    run_step([lua, "tests/flareui.lua"], "FlareUI und Modulvorschauen")
+    run_step([lua, "tests/flareui.lua", "--disabled"], "Ohne FlareUI")
     run_step([lua, "tests/localization.lua"], "Lokalisierung und Sprachwechsel")
     check_examples_json()
 

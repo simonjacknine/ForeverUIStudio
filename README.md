@@ -87,11 +87,43 @@ Zoom und Navigation ändern die Ansicht in Inspektor und Design-Modus. Die Skali
 
 Der Vergleich ordnet Regionen anhand ihrer IDs zu. Für einen pixelweisen Bildvergleich verwende das separate Screenshot-Werkzeug weiter unten.
 
-### Was sich in der korrigierten 1.0.0 geändert hat
+### Varianten und Katalog
 
-Die sechs Kategorien bieten zusammen 58 Varianten einschließlich sechs nativer Ansichten. Der Katalog umfasst zusätzlich 10.927 Quellpfade. Ein Pfad kann auch ein Unterelement eines Fensters sein. Der Filter **HUD live** enthält 75 vorab erfasste Einträge. Beim Öffnen ergänzt das Studio vorhandene Aktionsknöpfe, Ziel- und Fokuszauberleisten sowie die zugehörigen Zielrahmen.
+Die sechs Kategorien bieten zusammen 59 Varianten einschließlich sieben nativer Ansichten. Der Katalog umfasst zusätzlich 10.927 Quellpfade. Ein Pfad kann auch ein Unterelement eines Fensters sein. Der Filter **HUD live** enthält 75 vorab erfasste Einträge. Beim Öffnen ergänzt das Studio vorhandene Aktionsknöpfe, Ziel- und Fokuszauberleisten sowie die zugehörigen Zielrahmen.
 
 **Ungeprüft** bedeutet, dass es in dieser Sitzung noch keinen Versuch gab. **Bereit** steht für eine lesbare Vorschau. **Nur Layout** zeigt die Anordnung eines ausgeblendeten oder noch nicht positionierten Originals. Dafür nutzt das Studio die Größen und relativen Anker des Clients. Im JSON kennzeichnet `sample.geometrySource` eine Berechnung aus Ankern (`anchors`) oder Teilflächen (`children`). **Unvollständig** weist auf ausgelassene Inhalte hin. Die optische Übereinstimmung mit einem nativen Screenshot bleibt für alle Varianten offen.
+
+### BetterBlizzFrames
+
+Wenn BetterBlizzFrames (BBF) und Forever UI Studio aktiviert sind, öffnet `/foreverui bbf` die beiden BBF-Einträge im Inspektor und wählt den Spielerrahmen. Du findest sie auch über die Suche nach `bbf` oder über **PlayerFrame** bzw. **TargetFrame → Variante → BBF**.
+
+| Befehl | Ansicht |
+| --- | --- |
+| `/foreverui bbf player` | Spielerrahmen mit den aktuell sichtbaren BBF-Anpassungen |
+| `/foreverui bbf target` | Zielrahmen des aktuellen Ziels. Ohne sichtbares Ziel öffnet sich die Classic-Vorschau. |
+| `/foreverui bbf player classicHD` | Spielervorschau mit HD-Rahmen |
+| `/foreverui bbf target rareElite` | Zielvorschau mit dem seltenen Eliterahmen |
+
+Wechsle unter **Variante** zwischen **Live** und bis zu 19 Stilvorschauen für den Spieler bzw. 18 für das Ziel. Live liest die sichtbaren Teile des Originals samt BBF-Unterelementen, soweit der Client Zugriff erlaubt. Nutze **Neu vermessen** nach Änderungen. Für die Vorschauen verwendet Studio Beispieldaten und lokale Grafiken. Damit kannst du auch ohne Ziel messen und im Designer arbeiten. Deine BBF-Einstellungen bleiben unverändert.
+
+Für den direkten Aufruf kannst du hinter `player` oder `target` einen Stil angeben. Zur Auswahl stehen `live`, `classic`, `classicHD`, `classicBig`, `classicHDLarge`, `elite`, `rare`, `rareElite`, `big`, `xl`, `noMana`, `noPortrait`, `noPortraitBig`, `pixel`, `mini` und je nach BBF-Version `retail`, `retail-big`, `retail-no-mana`, `prepatch` und `symmetric` (nur Spieler). Der Export unterscheidet `sample.mode` mit den Werten `live` und `preview`.
+
+### FlareUI
+
+Aktiviere FlareUI und Forever UI Studio und lade die Oberfläche neu. Mit `/foreverui flare` oder `/foreverui flareui` öffnest du den Inspektor mit dem Spielerrahmen und allen FlareUI-Einträgen. Du findest sie auch über die Suche nach `flareui`. Die sechs Standardkarten bieten unter **Variante** eine Verknüpfung zum passenden FlareUI-Element.
+
+| Befehl | Ansicht |
+|---|---|
+| `/foreverui flare player current` | Spielerrahmen als Vorschau mit den aktuellen Einstellungen |
+| `/foreverui flare target modern` | Zielrahmen im Stil Modern, auch ohne Ziel |
+| `/foreverui flare party` | Sichtbare Gruppe oder Gruppenvorschau beim Solospiel |
+| `/foreverui flare actions live` | Sichtbare erste FlareUI-Aktionsleiste |
+| `/foreverui flare xp preview` | XP-Leiste mit Beispieldaten |
+| `/foreverui flare nameplates cast` | Namensplakette beim Zaubern |
+
+Für `player`, `target`, `focus`, `pet`, `targettarget` und `focustarget` kannst du `flareui`, `forever`, `modern`, `current` oder `live` angeben. Weitere Elemente sind z. B. `raid`, `boss`, `castbar`, `health`, `minimap`, `tracker`, `bags`, `loot`, `chat`, `meter` und `tooltip`.
+
+Ohne Stil versucht Studio bei sichtbaren Originalen zuerst **Live · FlareUI**. Für eine **Vorschau** verwendet Studio die lokalen Beispielfunktionen von FlareUI mit Musterwerten. **Neu vermessen** aktualisiert die Kopie nach Änderungen. Dein FlareUI-Profil bleibt unverändert. Manche Zusatzleisten sind nur als Live-Ansicht verfügbar, wenn FlareUI sie im Spiel erzeugt hat.
 
 ### Inspektor
 
@@ -155,6 +187,8 @@ Mit `/foreverui hier` kannst du im Spiel den Blizzard-Frame unter dem Mauszeiger
 ## Mehrere Elemente in der Vorschau
 
 Ein Klick auf einen Elementnamen fügt ihn zur Ansicht hinzu oder wählt ihn aus. In der linken Menüleiste zeigt **Aktive Elemente** die Liste unabhängig vom Suchfilter. Scrolle für weitere Einträge, klicke zum Auswählen auf einen Namen oder entferne das jeweilige Element mit **×**. Ein Linksklick wählt ein sichtbares Element oder eine Teilregion aus. Umschalt + Ziehen verschiebt das ganze Element. Alt + Ziehen skaliert das ausgewählte Element (5–200 %). Position, Skalierung und Variante gelten pro Element. Messwerte und JSON beziehen sich auf die Auswahl, der Screenshot zeigt alle aktiven Elemente.
+
+Mit **`/foreverui gamepad`** oder **Aktionsleisten → Variante → Gamepad · Nativer Gesamtzustand** lädst du die sichtbaren Gamepad-Leisten mitsamt Tastensymbolen und Seitenanzeige als ein Element. Aktiviere dafür die Gamepad-UI in WoW und schließe die Tastenbelegung. Der Befehl funktioniert außerhalb des Kampfes und ändert keine Eingabeeinstellungen. Wenn nur die Gamepad-Leiste sichtbar ist, wählt auch **Nativer Gesamtzustand** diese Ansicht. Über **Frame-Baum** untersuchst du die einzelnen Leisten, mit **Neu vermessen** aktualisierst du die Ansicht.
 
 Wähle **Aktionsleisten → Variante → ActionBar-Module**. Die bisherigen isolierten ActionBar-Varianten bleiben auswählbar. Jedes Häkchen schaltet einen Baustein unabhängig ein oder aus. In der Startansicht folgen auf zwölf Aktionsplätze das Mikromenü, der Schlüsselbund und die Taschen mit Rucksack. Die XP-Leiste liegt über dieser Reihe, sofern der Client Erfahrung anzeigt. Bei Maximalstufe oder gesperrtem XP-Gewinn entfällt sie. Feste XP-Beispiele bleiben unabhängig davon abrufbar. Die beiden Greifen schließen sie links und rechts ab. ActionBar 2 und 3 liegen bei zugeschalteten Modulen nebeneinander über der XP-Leiste. Die Seitenumschaltung sitzt links der Hauptleiste. Beim Entfernen eines Bausteins rücken die übrigen zusammen. Das Studio zeichnet die Menü- und Taschensymbole aus den installierten WoW-Texturen. Das Charakterporträt, die angelegten Taschen und die Aktionssymbole kommen aus den Client-APIs. **Neu vermessen** aktualisiert diese Ansicht. Der JSON-Export enthält die Schalter unter `sample.modules`.
 

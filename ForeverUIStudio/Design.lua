@@ -21,6 +21,7 @@ local function findItemAndVariant(itemId, variantId)
     end
     if item then
         if not variantId then return item,item.variants[1] end
+        if item.bbfUnit then variantId=S.bbf.styleId(variantId) end
         for _,v in ipairs(item.variants) do
             if v.id==variantId then return item,v end
         end

@@ -75,6 +75,8 @@ The diagram matches measured rectangles by region ID. Use `tools/compare_referen
 
 ## Inspector and library
 
+Use **`/foreverui gamepad`** or **Action Bars → Variant → Gamepad · Full native view** to inspect all visible gamepad bars, button prompts and the page tracker as one element. Enable the gamepad UI in WoW and close the binding editor first. The command works out of combat and leaves your input settings unchanged. When only the gamepad bar is visible, **Full native view** also selects it. Use **Frame tree** to inspect individual bars and **Measure again** to refresh the preview.
+
 Search by display name or Blizzard frame name. Use **All** to show filters for favorites, recent items, samples, native frames and the live HUD. Blizzard panels can depend on the character, game state or an addon loaded on demand.
 
 - **Unchecked** means the Studio has not tried to capture this item yet. **Ready** means a preview is available.
@@ -85,6 +87,31 @@ Search by display name or Blizzard frame name. Use **All** to show filters for f
 Click a region to measure it. Click an empty area to return to the whole element. Use **Solo** to isolate one selection and **Fit** to bring it inside the preview. Unlock its position before fitting. **Compare** measures a fixed example against the corresponding live frame. The Studio reports missing regions and differences in position and size.
 
 Under **Action Bars**, choose **Action bar modules** to toggle the main bar, micro menu, bags, keyring, XP, gryphons, paging and additional bars. XP depends on whether the character can gain experience. Fixed XP examples remain available.
+
+### BetterBlizzFrames
+
+With both addons enabled, use `/foreverui bbf` to open the two BBF entries in the Inspector and select the player. You can also search for `bbf` or open the BBF entry from the regular PlayerFrame or TargetFrame variant menu.
+
+Use `/foreverui bbf player` and `/foreverui bbf target` to inspect the visible frames. If the target frame is hidden, Studio starts with a Classic preview. **Variant** offers **Live** and up to 19 sample styles for the player and 18 for the target. Live captures readable parts of your current frame, including BBF children. The previews use sample data and local art. They work without a target and leave your BBF settings unchanged. The JSON export identifies each mode in `sample.mode`.
+
+Append a style to select it directly, for example `/foreverui bbf player classicHD` or `/foreverui bbf target rareElite`. Available styles are `live`, `classic`, `classicHD`, `classicBig`, `classicHDLarge`, `elite`, `rare`, `rareElite`, `big`, `xl`, `noMana`, `noPortrait`, `noPortraitBig`, `pixel` and `mini`. Depending on your BBF version, `retail`, `retail-big`, `retail-no-mana`, `prepatch` and `symmetric` (player only) are also available.
+
+### FlareUI
+
+Enable FlareUI and Forever UI Studio and reload the UI. Use `/foreverui flare` or `/foreverui flareui` to open the Inspector with the player frame selected and the library filtered to FlareUI. You can also search for `flareui` or follow the **Variant** shortcut from any of the six standard cards.
+
+| Command | Result |
+|---|---|
+| `/foreverui flare player current` | Preview the player with your current settings |
+| `/foreverui flare target modern` | Preview the Modern target frame, even without a target |
+| `/foreverui flare party` | Inspect your party or preview a sample group while solo |
+| `/foreverui flare actions live` | Inspect the first visible FlareUI action bar |
+| `/foreverui flare xp preview` | Preview the XP bar with sample values |
+| `/foreverui flare nameplates cast` | Preview a casting nameplate |
+
+For `player`, `target`, `focus`, `pet`, `targettarget` and `focustarget`, choose `flareui`, `forever`, `modern`, `current` or `live`. Other entries include `raid`, `boss`, `castbar`, `health`, `minimap`, `tracker`, `bags`, `loot`, `chat`, `meter` and `tooltip`.
+
+If you omit the style, Studio prefers a visible, readable **Live · FlareUI** frame. **Preview** uses FlareUI's own local sample functions. Use **Measure again** to refresh the copy after changes. Studio leaves your FlareUI profile untouched. Some extra bars are live-only and depend on FlareUI creating them in game.
 
 ## Capture and export
 

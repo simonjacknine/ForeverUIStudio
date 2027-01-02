@@ -238,6 +238,7 @@ local aliases={
     AchievementFrame="erfolge achievements", MerchantFrame="haendler vendor verkaeufer merchant",
     ProfessionsFrame="berufe handwerk rezepte crafting professions", CharacterFrame="charakter ausruestung gear",
     MainActionBar="aktionsleiste hauptleiste actionbar action bar greifen", MultiBarBottomLeft="aktionsleiste 2",
+    GamepadMainActionBarFrame="controller gamepad action bars actionbars aktionsleisten gesamtansicht",
     MultiBarBottomRight="aktionsleiste 3", MainStatusTrackingBarContainer="erfahrung xp leiste",
     MinimapCluster="minikarte minimap", Minimap="minikarte", WorldMapFrame="weltkarte world map",
     PlayerSpellsFrame="talente zauberbuch spells talents", PlayerCastingBarFrame="zauberleiste castbar",
@@ -272,6 +273,7 @@ end
 function S.initializeCatalog()
     if S.catalogStart then return end
     S.bbf.register()
+    if S.flare then S.flare.registerLive() end
     S.catalogStart=#S.items+1
     local extra={}
     for _,group in ipairs(S.frameSources) do
@@ -440,6 +442,7 @@ end
 
 function S.guide(item)
     local root=item.native:match("^[^.]+")
+    if root==S.gamepadBars.root then return S.gamepadBars.guide end
     if item.native:find("^AchievementFrame%.SearchResults") then
         return L("Achievements > Search. Find more than five matches, then click All results. Leave the list open.")
     end

@@ -291,23 +291,28 @@ local function unloadedResource(current)
     end
 end
 
-local function choose(i,prepared,notice,variant)
+local function choose(i,prepared,notice,variantIndex)
     if i~=state.item or customSpec then saveSlot(state.item) end
-    local slot=active[i]
-    if not slot then
-        local item=S.items[i]
-        slot={variant=S.bbf.initialVariant(item),scale=1,x=0,y=0}
-        -- Avoid placing a new BBF frame directly on top of the starting sample.
-        if item.bbfUnit and not ui.solo then
-            for _,other in pairs(active) do
-                if other.scene and not other.hidden and math.abs(other.x)<200 and math.abs(other.y)<90 then
-                    slot.y=item.bbfUnit=="player" and 110 or -110
-                    break
+    local slot=active[i] or {variant=1,scale=1,x=0,y=0}
+    local provider=S.items[i].provider
+    if not active[i] and provider and not ui.solo then
+        -- Leave existing frames where the user placed them. Make room for a
+        -- second style or unit next to the first, including the stock card.
+        local side=i==provider.player and -1 or 1
+        local pair=active[side<0 and provider.target or provider.player]
+        if pair and not pair.hidden then slot.x,slot.y=pair.x,pair.y end
+        local edge=slot.x
+        for _,other in pairs(active) do
+            if not other.hidden and math.abs(other.y-slot.y)<60*(other.scale+slot.scale) then
+                local gap=136*(other.scale+slot.scale)
+                if math.abs(other.x-slot.x)<gap then
+                    edge=side*math.max(side*edge,side*other.x+gap)
                 end
             end
         end
+        slot.x=edge
     end
-    if variant then slot.variant=variant end
+    if variantIndex then slot.variant=variantIndex end
     active[i]=slot
     slot.hidden=false
     S.remember(S.items[i])
@@ -343,13 +348,23 @@ function ui.stale(copy,err)
     updateActiveList()
     list()
 end
-local function activate(i,resample,custom)
+local function activate(i,resample,custom,variantIndex,autoVariant)
     ui.preview:cancel()
-    ui.request=nil
+    ui.request,ui.waitingForTarget=nil,nil
     local item=custom and custom.item or S.items[i]
-    if not custom and not item.catalog then choose(i) return end
+    if not custom and not item.catalog then
+        local notice
+        if item.provider and not variantIndex and not active[i] then
+            variantIndex,notice=item.provider.variant(i)
+            autoVariant=true
+        end
+        if not variantIndex or not item.variants[variantIndex].guide then
+            choose(i,nil,notice,variantIndex)
+            return
+        end
+    end
     if not ready() then return end
-    local v=item.variants[1]
+    local v=item.variants[variantIndex or 1]
     local candidate=table.remove(spareScenes) or S.newScene(canvas,item,v)
     local slot=active[i]
     candidate.item,candidate.variant,candidate.activeSlot=item,v,nil
@@ -389,7 +404,7 @@ local function activate(i,resample,custom)
         end
         local function accept(copy,notice)
             if resample then selectCard(false,copy,notice)
-            else choose(i,copy,notice) end
+            else choose(i,copy,notice,variantIndex) end
         end
         if ok then
             ui.failedRow=nil
@@ -398,25 +413,44 @@ local function activate(i,resample,custom)
             return
         end
         recycleCapture(candidate)
-        ui.failedRow=item
-        if not item.captureFailed then
-            -- The tree was readable but the copied bounds or resources failed.
-            item.captureFailed=true
-            item.previewStatus=L("No readable content")
-        end
         local notice
-        if S.restrictedCapture(err) then
-            notice=item.label.." · "..L("Protected")
+        if variantIndex then
+            -- A missing live source must not mark every style as unavailable.
+            local reason=S.restrictedCapture(err) and L("Protected") or
+                (err==v.guide and err or L("No readable content"))
+            notice=v.label.." · "..reason
+            if slot and slot.scene and slot.scene.variant~=v then
+                -- Keep the selected sample until a requested live target exists.
+                if item.unitToken=="target" and v.isNative and scene==slot.scene and err==v.guide then
+                    ui.waitingForTarget=variantIndex
+                end
+                ui.notice(notice)
+                return
+            end
         else
-            local action,status=S.catalogAction(item,true)
-            notice=action=="original" and (item.label.." · "..S.guide(item))
-                or item.label.." · "..status
+            ui.failedRow=item
+            if not item.captureFailed then
+                -- The tree was readable but the copied bounds or resources failed.
+                item.captureFailed=true
+                item.previewStatus=L("No readable content")
+            end
+            if S.restrictedCapture(err) then
+                notice=item.label.." · "..L("Protected")
+            else
+                local action,status=S.catalogAction(item,true)
+                notice=action=="original" and (item.label.." · "..S.guide(item))
+                    or item.label.." · "..status
+            end
         end
         if slot and slot.scene then
             ui.stale(slot.scene,err)
             -- Reopening/remeasuring may happen after a temporary UI vanished.
             notice=L("%s · Showing the last successful preview."):format(item.label)
             accept(slot.scene,notice)
+            return
+        elseif (autoVariant or (resample and slot)) and item.provider and v.isNative and not item.variants[1].isNative then
+            -- A visible holder can be empty, for example when playing solo.
+            activate(i,false,nil,1)
             return
         elseif resample and slot then
             -- The saved panel has no snapshot yet in this client session.
@@ -426,9 +460,7 @@ local function activate(i,resample,custom)
             return
         end
         list()
-        statusNotice=notice
-        readout:SetText(notice)
-        readout:Show()
+        ui.notice(notice)
     end
     local function check(attempt)
         if ui.request~=candidate or not window:IsShown() or state.mode~="inspect" or not ready() then
@@ -440,7 +472,7 @@ local function activate(i,resample,custom)
             candidate:bounds()
             return unloadedResource(candidate)
         end)
-        if not ok and not custom and attempt==0 and not S.restrictedCapture(err) and S.catalogAction(item)~="load" then
+        if not ok and item.catalog and attempt==0 and not S.restrictedCapture(err) and S.catalogAction(item)~="load" then
             -- Let a freshly loaded Blizzard panel finish its layout once.
             C_Timer.After(0,function() check(1) end)
         elseif ok and err and attempt<12 then
@@ -765,7 +797,7 @@ end
 
 selectCard=function(forceRetry,prepared,notice)
     ui.preview:cancel()
-    ui.request=nil
+    ui.request,ui.waitingForTarget=nil,nil
     local item,v=activeItemVariant()
     -- Combat suspends the view, but a temporary panel may be gone by the
     -- next capture. Keep the last successful copy for the retry.
@@ -786,8 +818,8 @@ selectCard=function(forceRetry,prepared,notice)
         activate(nil,true,customSpec)
         return
     end
-    if item and item.catalog and not prepared and ready() then
-        activate(state.item,true)
+    if item and (item.catalog or v.guide) and not prepared and ready() then
+        activate(state.item,true,nil,v.guide and state.variant or nil)
         return
     end
     stopCanvasDrag()
@@ -1253,7 +1285,9 @@ function ui.openSkycode()
             if not item then return end
             if not v.isNative and v.id~="modular" then
                 for j,variant in ipairs(item.variants) do
-                    if variant.isNative then state.variant,active[state.item].variant=j,j break end
+                    if variant.isNative and (variant~=S.gamepadBars.variant or S.gamepadBars.preferred()) then
+                        state.variant,active[state.item].variant=j,j break
+                    end
                 end
             end
             ui.resetView()
@@ -1358,34 +1392,13 @@ function ui.shotResult(success)
         exportPanel:loadRaw(S.storage.db().references[id].json,L("Series saved").." · "..id.." · Ctrl+A / Ctrl+C")
     else ui.nextShot() end
 end
-local function openBBF(args)
-    if not ready() then return end
-    S.initializeCatalog()
-    if not S.bbf.filter then print("Forever UI Studio · "..L("Enable BetterBlizzFrames and reload the UI.")) return end
-    local unit,style=args:match("^%s*(%S*)%s*(.-)$")
-    local index=({player=S.bbf.player,target=S.bbf.target,spieler=S.bbf.player,ziel=S.bbf.target})[unit]
-    local choice
-    if index and style~="" then
-        if style=="live" then style="native" end
-        for j,v in ipairs(S.items[index].variants) do if v.id==style then choice=j break end end
-    end
-    if (unit~="" and not index) or (style~="" and not choice) then
-        print(L("Use /foreverui bbf [player|target] [live|classic|mini|…]"))
-        return
-    end
-    local first=not window
-    if first then S.open("inspect",index or S.bbf.player,choice) end
-    if not window:IsShown() then window:Show() end
-    if state.capturing or guiHidden then restore() end
-    if state.mode~="inspect" then setMode("inspect") end
-    ui.filter,ui.availability,ui.branch,page=S.bbf.filter,nil,nil,1
+function ui.addonLibrary(provider)
+    ui.filter,ui.availability,ui.branch,page=provider.filter or 1,nil,nil,1
     ui.filterButton:SetText(S.filters[ui.filter])
     ui.availabilityButton:SetText(I.filters[1].label)
-    search:SetText("")
-    if first then S.remember(S.items[state.item]) end
-    if index and not first then choose(index,nil,nil,choice or S.bbf.initialVariant(S.items[index])) else list() end
+    search:SetText(provider.filter and "" or provider.query)
+    list()
 end
-
 local function toggle(msg)
     local raw=tostring(msg or ""):match("^%s*(.-)%s*$")
     if ui.privacy and ui.privacy:active() then ui.privacy:dismiss() end
@@ -1397,7 +1410,47 @@ local function toggle(msg)
         ui.openPrivacy()
         return
     end
-    if raw:lower()=="bbf" or raw:lower():match("^bbf%s") then return openBBF(raw:sub(4):lower()) end
+    local cmd,params=raw:lower():match("^(%S+)%s*(.*)$")
+    if cmd=="bbf" or cmd=="flare" or cmd=="flareui" then
+        if not ready() or state.capturing then return end
+        S.initializeCatalog()
+        local provider=S[cmd=="bbf" and "bbf" or "flare"]
+        if not provider or (cmd=="bbf" and not provider.filter) then
+            print(cmd=="bbf" and L("Enable BetterBlizzFrames and reload the UI.") or L("Enable FlareUI and reload the UI."))
+            return
+        end
+        local unit,style=params:match("^(%S*)%s*(.*)$")
+        if cmd=="bbf" then unit=({spieler="player",ziel="target"})[unit] or unit end
+        local i=provider[unit=="" and "player" or unit]
+        local j,notice
+        if type(i)=="number" and S.items[i] and S.items[i].provider==provider then j,notice=provider.variant(i,style) end
+        if not j then
+            print(cmd=="bbf" and L("Use /foreverui bbf [player|target] [live|classic|mini|…]")
+                or L("Use /foreverui flare to browse elements or /foreverui flare target modern to select a style."))
+            return
+        end
+        if not window then
+            S.open("inspect",{itemIndex=i,variantIndex=j,provider=provider})
+        else
+            if not window:IsShown() then window:Show() end
+            if guiHidden then restore() end
+            if state.mode~="inspect" then setMode("inspect") end
+            ui.addonLibrary(provider)
+            activate(i,false,nil,j,style=="")
+        end
+        if notice then ui.notice(notice) end
+        return
+    end
+    if raw:lower()=="gamepad" then
+        if not ready() or state.capturing then return end
+        local pad=S.gamepadBars
+        if not window then S.open("inspect",pad) return end
+        if not window:IsShown() then window:Show() end
+        if guiHidden then restore() end
+        if state.mode~="inspect" then setMode("inspect") end
+        activate(pad.itemIndex,false,nil,pad.variantIndex)
+        return
+    end
     if raw:lower()=="skycode" then
         if not ready() then return end
         if not window then S.open("inspect") end
@@ -2308,9 +2361,28 @@ local function buildInspectSources(panel,colW,y)
             return
         end
         MenuUtil.CreateContextMenu(owner,function(_,menu)
-            if item.bbfUnit and menu.SetScrollMode then menu:SetScrollMode(320) end
+            local bbfIndex=S.bbf and S.bbf[item.id]
+            local flareIndex=S.flare and S.flare[item.id=="quests" and "tracker" or item.id]
+            if (item.provider or bbfIndex or flareIndex) and menu.SetScrollMode then menu:SetScrollMode(360) end
+            local function link(index)
+                if type(index)=="number" then
+                    menu:CreateButton(S.items[index].label,function()
+                        if ready() then activate(index) end
+                    end)
+                end
+            end
+            link(bbfIndex)
+            link(flareIndex)
             for i,variant in ipairs(item.variants) do
                 addMenuChoice(menu,variant.label,function() return state.variant==i end,function()
+                    local pad=S.gamepadBars
+                    if variant.guide then
+                        activate(state.item,false,nil,i)
+                        return
+                    elseif state.item==pad.itemIndex and variant.id=="native" and pad.preferred() then
+                        activate(pad.itemIndex,false,nil,pad.variantIndex)
+                        return
+                    end
                     state.variant=i
                     saveSlot(state.item)
                     selectCard()
@@ -2604,7 +2676,7 @@ local function buildInspectPanel(parentScroll,colW)
     end)
     y=y+26
     button(panel,L("Measure again"),colW,0,y,function()
-        if scene and not (scene.variant.id=="native" or scene.variant.id=="modular" or scene.variant.isNative) then later() else selectCard(true) end
+        if scene and not (scene.variant.guide or scene.variant.id=="native" or scene.variant.id=="modular" or scene.variant.isNative) then later() else selectCard(true) end
     end)
     y=y+26
     button(panel,L("Save snapshot"),colW,0,y,function()
@@ -3131,7 +3203,7 @@ function ui.loadWork(d)
     later()
     if #missing>0 then return L("Source unavailable").." · "..table.concat(missing,", ") end
 end
-function S.open(requestedMode,startItem,startVariant)
+function S.open(requestedMode,initial)
     ui.options=W.options()
     S.initializeCatalog()
     if not InCombatLockdown() then S.refreshRuntimeCatalog() end
@@ -3141,11 +3213,8 @@ function S.open(requestedMode,startItem,startVariant)
         if not S.items[state.item] then state.item=1 end
         if not S.items[state.item].variants[state.variant] then state.variant=1 end
     end
-    if startItem then
-        state.item=startItem
-        state.variant=startVariant or S.bbf.initialVariant(S.items[startItem])
-    end
     state.mode=requestedMode or "inspect"
+    if initial then state.item,state.variant=initial.itemIndex,initial.variantIndex end
     active[state.item]={variant=state.variant,scale=state.scale,x=0,y=0}
     window=CreateFrame("Frame","ForeverUIStudioWindow",UIParent)
     window:Hide()
@@ -3419,7 +3488,11 @@ function S.open(requestedMode,startItem,startVariant)
         elseif event=="PLAYER_TARGET_CHANGED" then
             if state.mode=="inspect" then
                 local current=S.items[state.item]
-                if not customSpec and current and (current.id=="target" or current.bbfUnit=="target")
+                if ui.waitingForTarget and current and current.unitToken=="target" and ui.options.live and ui.canPreview() then
+                    activate(state.item,false,nil,ui.waitingForTarget)
+                    return
+                end
+                if not customSpec and current and (current.id=="target" or current.unitToken=="target")
                     and current.variants[state.variant].id=="native" then
                     if state.capturing then restore() end
                     if ui.options.live and ui.canPreview() then
@@ -3449,6 +3522,10 @@ function S.open(requestedMode,startItem,startVariant)
     for _,event in ipairs({"UI_SCALE_CHANGED","DISPLAY_SIZE_CHANGED","PLAYER_REGEN_DISABLED",
         "PLAYER_REGEN_ENABLED","PLAYER_TARGET_CHANGED","SCREENSHOT_SUCCEEDED","SCREENSHOT_FAILED"}) do window:RegisterEvent(event) end
     table.insert(UISpecialFrames,"ForeverUIStudioWindow")
+    if initial and initial.provider then
+        ui.addonLibrary(initial.provider)
+        S.remember(S.items[state.item])
+    end
     window:Show()
 end
 
